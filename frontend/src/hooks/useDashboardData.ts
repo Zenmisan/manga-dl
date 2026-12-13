@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLibrary, useHistory, QK } from '../lib/queries'
-import api from '../lib/api'
 import { useAppStore } from '../lib/store'
 import { saveLocalManga, getAllLocalManga, deleteLocalMangaBatch, deleteLocalMangaBySeries, type LocalMangaEntry } from '../lib/localLibrary'
 import { getSubscriptions, getCachedSubscriptions, removeSubscription, type SupabaseSubscription } from '../lib/supabaseSubscriptions'
@@ -200,7 +199,7 @@ export function useDashboardData() {
     for (let i = 0; i < fileList.length; i++) {
       const file = fileList[i]
 
-      // 1. Always parse and persist to local IndexedDB for instant UI availability
+      // Parse and persist to local IndexedDB
       try {
         const entry = await buildLocalMangaEntry(file)
         await saveLocalManga(entry)
@@ -218,27 +217,10 @@ export function useDashboardData() {
       } catch (err) {
         console.warn(`Local save note for ${file.name}:`, err)
       }
-
-      // 2. If backend is online and network is reachable, also sync to backend library
-      if (!backendDownRef.current && isOnline) {
-        const formData = new FormData()
-        formData.append('file', file)
-
-        try {
-          await api.post('/library/upload', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-          })
-        } catch (err: unknown) {
-          const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
-          console.warn(`Backend upload notice for ${file.name}: ${msg || 'Using local copy.'}`)
-        }
-      }
+      // Uploaded files stay in this browser only; server uploads were removed (shared storage risk).
     }
 
     setUploading(false)
-    if (!backendDownRef.current && isOnline) {
-      refetchLibrary()
-    }
   }
 
   // T4: Drag-and-drop CBZ import (Tauri desktop only)

@@ -37,7 +37,6 @@ export function useReaderData({ mangaTitle, filename, location, readingMode, inc
   const [localTitle, setLocalTitle] = useState<string | null>(null)
   const [resolvedMangaTitle, setResolvedMangaTitle] = useState<string | null>(null)
   const [resolvedChapterTitle, setResolvedChapterTitle] = useState<string | null>(null)
-  const [uploading, setUploading] = useState(false)
   const [nextChapterId, setNextChapterId] = useState<string | null>(null)
   const [prevChapterId, setPrevChapterId] = useState<string | null>(null)
   const [isWidePage, setIsWidePage] = useState<boolean[]>([])
@@ -519,32 +518,11 @@ export function useReaderData({ mangaTitle, filename, location, readingMode, inc
     }
   }, [currentPage, pages, getImageUrl])
 
-  const handleCloudUpload = async () => {
-    if (mangaTitle !== 'local' || uploading) return
-    const session = (window as unknown as Record<string, unknown>).__LOCAL_MANGA_SESSION__ as { rawFile?: File } | undefined
-    if (!session?.rawFile) {
-      alert('Original file data lost. Please re-upload from dashboard.')
-      return
-    }
-    setUploading(true)
-    const formData = new FormData()
-    formData.append('file', session.rawFile)
-    try {
-      await api.post('/library/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 0 })
-      alert('Successfully uploaded to cloud library!')
-    } catch {
-      alert('Cloud upload failed. Check backend logs.')
-    } finally {
-      setUploading(false)
-    }
-  }
-
   return {
     pages, loading, fetchError,
     currentPage, setCurrentPage,
     nextChapterId, prevChapterId, localTitle,
     resolvedMangaTitle, resolvedChapterTitle,
-    uploading, handleCloudUpload,
     onlinePartsRef, chapterListRef, chapterList,
     getImageUrl, getImageUrlForChapter,
     isWidePage,

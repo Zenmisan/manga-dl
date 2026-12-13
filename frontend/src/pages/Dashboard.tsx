@@ -46,7 +46,7 @@ export default function Dashboard() {
     if (selectMode) return
     e.preventDefault()
     e.stopPropagation()
-    const x = Math.min(e.clientX, window.innerWidth - 200)
+    const x = Math.max(8, Math.min(e.clientX, window.innerWidth - 200))
     // Menu is ~3 actions + 5 statuses tall; keep it on screen.
     const y = Math.max(8, Math.min(e.clientY, window.innerHeight - 440))
     setContextMenu({ x, y, item })
@@ -383,7 +383,7 @@ export default function Dashboard() {
             </p>
             <p style={{ margin: '0 0 18px' }}>
               {activeCategory
-                ? 'Right-click a title in your library and choose a status to add it here.'
+                ? 'Right-click (or long-press) a title in your library and choose a status to add it here.'
                 : 'Try a different filter to see the rest of your library.'}
             </p>
             <button
@@ -495,12 +495,12 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Desktop right-click context menu (Single-instance guaranteed) */}
+      {/* Right-click / long-press context menu on every screen size (single instance) */}
       {contextMenu && (
         <div
           ref={ctxMenuRef}
           onClick={(e) => e.stopPropagation()}
-          className="fixed z-[200] hidden md:block"
+          className="fixed z-[200]"
           style={{
             top: contextMenu.y,
             left: contextMenu.x,

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import api from '../lib/api'
+import api, { backendImageProxyUrl } from '../lib/api'
 import { useToast } from '../components/common/Toast'
 import { FastAverageColor } from 'fast-average-color'
 import { getReadChapters } from '../lib/readTracking'
@@ -227,7 +227,7 @@ export function useMangaDetail() {
 
   useEffect(() => {
     if (!manga?.cover_url) return
-    const proxyUrl = `${api.defaults.baseURL || ''}/manga/image-proxy?url=${encodeURIComponent(manga.cover_url)}&api_key=${localStorage.getItem('manga-api-key') || ''}`
+    const proxyUrl = backendImageProxyUrl(manga.cover_url)
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.src = proxyUrl

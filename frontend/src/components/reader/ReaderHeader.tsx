@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronLeft, ChevronDown, Download, FileText, BookOpen,
-  CloudUpload, Sparkles, Tv2, Settings2, Share2, Loader2,
+  Sparkles, Tv2, Settings2, Share2,
   Maximize2, Minimize2, AlignJustify, MessageCircle,
 } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -24,8 +24,6 @@ interface Props {
   setAmbilightEnabled: (v: boolean) => void
   upscaling: boolean
   setUpscaling: (v: boolean) => void
-  uploading: boolean
-  handleCloudUpload: () => void
   handleDownload: () => void
   handleConvertToPdf: () => void
   readingMode: 'webtoon' | 'manga' | 'manga-rtl' | 'vertical-pager'
@@ -52,7 +50,7 @@ export function ReaderHeader({
   currentChapterId, chapters = [], onChapterSelect,
   ambilightEnabled, setAmbilightEnabled,
   upscaling, setUpscaling,
-  uploading, handleCloudUpload, handleDownload,
+  handleDownload,
   handleConvertToPdf,
   readingMode, setReadingMode,
   onBack, onOpenSettings, onOpenComments,
@@ -292,27 +290,6 @@ export function ReaderHeader({
               >
                 <Sparkles className={cn('w-[18px] h-[18px]', upscaling && 'fill-current')} />
               </button>
-
-              {mangaTitle === 'local' && (
-                <button
-                  onClick={handleCloudUpload}
-                  disabled={uploading}
-                  aria-label={uploading ? 'Uploading…' : 'Save to cloud'}
-                  className={cn(
-                    'p-2.5 rounded-xl transition-all border',
-                    uploading
-                      ? 'text-white/20 border-white/5 bg-white/5'
-                      : 'text-red-500 border-red-600/20 bg-red-600/10 hover:bg-red-600 hover:text-white',
-                    FOCUS_RING
-                  )}
-                >
-                  {uploading ? (
-                    <Loader2 className="w-[18px] h-[18px] animate-spin" />
-                  ) : (
-                    <CloudUpload className="w-[18px] h-[18px]" />
-                  )}
-                </button>
-              )}
 
               <button
                 onClick={handleConvertToPdf}

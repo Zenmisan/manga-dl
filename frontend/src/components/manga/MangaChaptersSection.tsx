@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Download, Bell, BellOff, ListPlus,
   ArrowUpDown, Search as SearchIcon, Bookmark, BookmarkCheck,
-  Eye, EyeOff, Filter, CheckCircle2, Check, Copy, ChevronDown,
+  Eye, EyeOff, Filter, CheckCircle2, Check, Copy, ChevronDown, X,
 } from 'lucide-react'
 import { ThemedSpinner } from '../common/ThemedLoader'
 import { cn } from '../../lib/utils'
@@ -157,6 +157,18 @@ export function MangaChaptersSection({
   const [copiedNotification, setCopiedNotification] = useState(false)
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const contextMenuOpenTime = useRef<number>(0)
+
+  const openChapter = (chapter: Chapter, isSwiped: boolean) => {
+    if (isSwiped) {
+      setSwipedChapterId(null)
+      setSwipeDirection(null)
+      return
+    }
+    const targetUrl = manga.type === 'novel'
+      ? buildNovelReadUrl(provider || '', manga.id, chapter.id, manga.title, chapter.title)
+      : buildSmartReadUrl(provider || '', manga.id, chapter.id, manga.title, chapter.title)
+    navigate(targetUrl)
+  }
 
   useEffect(() => {
     if (!contextMenu) return
@@ -381,10 +393,22 @@ export function MangaChaptersSection({
               <input
                 type="text"
                 placeholder="Search chapters..."
+                aria-label="Search chapters"
                 value={chapterSearch}
                 onChange={e => setChapterSearch(e.target.value)}
-                className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-full pl-11 pr-4 py-2.5 text-xs text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 focus:shadow-[0_0_15px_2px_rgba(220,38,38,0.3)] transition-all"
+                onKeyDown={e => { if (e.key === 'Escape' && chapterSearch) { e.stopPropagation(); setChapterSearch('') } }}
+                className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-full pl-11 pr-10 py-2.5 text-xs text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 focus:shadow-[0_0_15px_2px_rgba(220,38,38,0.3)] transition-all"
               />
+              {chapterSearch && (
+                <button
+                  type="button"
+                  onClick={() => setChapterSearch('')}
+                  aria-label="Clear chapter search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
             {/* Custom Dark Glass Sort Dropdown */}
@@ -511,19 +535,17 @@ export function MangaChaptersSection({
                 )}
 
                 <div
-                  onClick={() => {
-                    if (isSwiped) {
-                      setSwipedChapterId(null)
-                      setSwipeDirection(null)
-                      return
-                    }
-                    const targetUrl = manga.type === 'novel'
-                      ? buildNovelReadUrl(provider || '', manga.id, chapter.id, manga.title, chapter.title)
-                      : buildSmartReadUrl(provider || '', manga.id, chapter.id, manga.title, chapter.title)
-                    navigate(targetUrl)
+                  role="link"
+                  tabIndex={0}
+                  aria-label={`Read ${chapter.title || `Chapter ${chapter.number}`}${isChRead ? ' (read)' : ''}`}
+                  onClick={() => openChapter(chapter, isSwiped)}
+                  onKeyDown={(e) => {
+                    // Only the row itself; Enter/Space on the bookmark/download buttons inside keep their own behaviour.
+                    if (e.target !== e.currentTarget) return
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openChapter(chapter, isSwiped) }
                   }}
                   className={cn(
-                    "relative flex items-center justify-between p-3 sm:p-5 md:p-6 rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-white/5 shadow-xs dark:shadow-none hover:bg-black/[0.02] dark:hover:bg-white/[0.08] cursor-pointer group transition-all duration-200 overflow-hidden",
+                    "relative flex items-center justify-between p-3 sm:p-5 md:p-6 rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-white/5 shadow-xs dark:shadow-none hover:bg-black/[0.02] dark:hover:bg-white/[0.08] cursor-pointer group transition-all duration-200 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500",
                     "border-l-4 border-l-red-500",
                     isSwipedLeft && "-translate-x-28",
                     isSwipedRight && "translate-x-28"

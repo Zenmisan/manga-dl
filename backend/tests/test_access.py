@@ -175,6 +175,13 @@ def test_configure_endpoints_admin_only_with_key_unset():
         assert client.post("/api/sources/configure/suwayomi", json=body, headers=bearer(token())).status_code == 403
 
 
+def test_server_upload_route_removed():
+    configure(None)
+    paths = {(getattr(r, "path", None), m) for r in app.routes for m in getattr(r, "methods", set()) or set()}
+    assert ("/api/library/upload", "POST") not in paths
+    assert client.post("/api/library/upload", files={"file": ("a.cbz", b"x")}).status_code in (404, 405)
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     failed = 0

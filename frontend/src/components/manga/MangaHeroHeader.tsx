@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronLeft, ExternalLink } from 'lucide-react'
-import api from '../../lib/api'
+import { backendImageProxyUrl } from '../../lib/api'
 import type { MangaDetail } from '../../hooks/useMangaDetail'
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
 
 export function MangaHeroHeader({ manga, themeColor, showQueueLink, onBack, onQueueClick }: Props) {
   const proxyUrl = manga.cover_url
-    ? `${api.defaults.baseURL || ''}/manga/image-proxy?url=${encodeURIComponent(manga.cover_url)}&api_key=${localStorage.getItem('manga-api-key') || ''}`
+    ? backendImageProxyUrl(manga.cover_url)
     : undefined
 
   return (

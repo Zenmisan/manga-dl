@@ -23,7 +23,8 @@ interface Props {
   prevChapterId: string | null
   skipReadChapters: boolean
   nextChapterId: string | null
-  filename: string | undefined
+  /** Display title for the chapter (resolved title, or a cleaned-up slug). */
+  chapterLabel: string
   cropBorders: boolean
   cropBordersWebtoon: boolean
   imageScale: string
@@ -41,7 +42,7 @@ export function ReaderViewport({
   onTap,
   nextUnreadChapterId, navigateToNextChapter, navigateToPrevChapter, prevChapterId,
   skipReadChapters, nextChapterId,
-  filename, cropBorders, cropBordersWebtoon, imageScale, webtoonSidePadding,
+  chapterLabel, cropBorders, cropBordersWebtoon, imageScale, webtoonSidePadding,
   cssFilter, handlePageLoad, webtoonGapless, zoomLevel, setZoomLevel,
 }: Props) {
   const filterStyle = cssFilter ? { filter: cssFilter } : undefined
@@ -172,7 +173,7 @@ export function ReaderViewport({
           {/* End of chapter panel */}
           <div className="flex flex-col items-center py-16 px-6 gap-4">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/30">End of chapter</p>
-            <p className="font-bold text-sm text-white/60">{filename?.replace('.cbz', '') ?? 'Chapter'}</p>
+            <p className="font-bold text-sm text-white/60">{chapterLabel}</p>
             <div className="flex gap-3 flex-wrap justify-center">
               {prevChapterId && (
                 <button
@@ -235,7 +236,7 @@ export function ReaderViewport({
           {/* Webtoon end-of-chapter panel */}
           <div className="flex flex-col items-center py-16 px-6 gap-4">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/30">End of chapter</p>
-            <p className="font-bold text-sm text-white/60">{filename?.replace('.cbz', '') ?? 'Chapter'}</p>
+            <p className="font-bold text-sm text-white/60">{chapterLabel}</p>
             <div className="flex gap-3 flex-wrap justify-center">
               {prevChapterId && (
                 <button
@@ -359,7 +360,7 @@ export function ReaderViewport({
                     End of chapter
                   </p>
                   <p className="font-bold text-base text-white/80 mb-8">
-                    {filename?.replace('.cbz', '') ?? 'Chapter'}
+                    {chapterLabel}
                   </p>
                   <div className="flex gap-3 justify-center flex-wrap">
                     {prevChapterId && (

@@ -65,6 +65,23 @@ const api = axios.create({
   timeout: 15000,
 })
 
+// Switch the whole session to the backup. Also updates api.defaults.baseURL, which
+// image URLs (<img src>) are built from, so covers and pages follow the active host.
+function switchToBackup(reason: string, detail?: unknown): void {
+  if (!BACKUP_URL || usingBackup) return
+  usingBackup = true
+  api.defaults.baseURL = BACKUP_URL
+  console.info(`[api] ${reason} — using backup:`, BACKUP_URL, detail ?? '')
+}
+
+/** Backend image-proxy URL on the active host (for sources the Cloudflare worker can't fetch). */
+export function backendImageProxyUrl(rawUrl: string): string {
+  const base = api.defaults.baseURL || getActiveBase()
+  const key = typeof localStorage !== 'undefined' ? localStorage.getItem('manga-api-key') : null
+  const keyParam = key && key !== 'mgdl-creator' ? `&api_key=${encodeURIComponent(key)}` : ''
+  return `${base}/manga/image-proxy?url=${encodeURIComponent(rawUrl)}${keyParam}`
+}
+
 api.interceptors.request.use(async (config) => {
   // Fast-fail immediately if device is offline (0ms delay instead of 15s timeout)
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -103,8 +120,7 @@ api.interceptors.response.use(
     const isNetworkError = !error.response && (error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED' || error.message === 'Network Error')
     const isServerError = error.response?.status >= 500
     if ((isNetworkError || isServerError) && BACKUP_URL && !usingBackup && !error.config?._retried) {
-      usingBackup = true
-      console.info('[api] Primary backend failed — switching to backup:', BACKUP_URL)
+      switchToBackup('Primary backend failed')
       const retryConfig = { ...error.config, baseURL: BACKUP_URL, _retried: true }
       return api.request(retryConfig)
     }
@@ -128,8 +144,7 @@ export async function initBackendFailover(): Promise<void> {
       clearTimeout(timer)
     }
   } catch (err) {
-    usingBackup = true
-    console.info('[api] Primary health check failed — using backup:', BACKUP_URL, err)
+    switchToBackup('Primary health check failed', err)
   }
 }
 

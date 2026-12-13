@@ -125,14 +125,18 @@ export default function CommentSection({ provider, mangaId, chapterId, preview =
   const [body, setBody] = useState('')
   const [replyTo, setReplyTo] = useState<{ id: string; username: string } | null>(null)
   const [posting, setPosting] = useState(false)
+  const [postError, setPostError] = useState<string | null>(null)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
-  const [hasProfile, setHasProfile] = useState(false)
+  // 'unknown' until /users/me answers; a failed or slow request must not claim the user has no username.
+  const [profile, setProfile] = useState<'unknown' | 'has-username' | 'no-username'>('unknown')
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setCurrentUserId(session?.user?.id ?? null)
       if (session?.user?.id) {
-        api.get('/users/me').then(r => setHasProfile(!!r.data.username)).catch(() => {})
+        api.get('/users/me')
+          .then(r => setProfile(r.data?.username ? 'has-username' : 'no-username'))
+          .catch(() => setProfile('unknown'))
       }
     })
   }, [])
@@ -176,6 +180,7 @@ export default function CommentSection({ provider, mangaId, chapterId, preview =
   const handlePost = async () => {
     if (!body.trim() || posting) return
     setPosting(true)
+    setPostError(null)
     try {
       const r = await api.post('/comments', {
         provider, manga_id: mangaId,
@@ -193,7 +198,11 @@ export default function CommentSection({ provider, mangaId, chapterId, preview =
       }
       setBody('')
       setReplyTo(null)
-    } catch { /* silent */ }
+    } catch (err) {
+      const res = (err as { response?: { status?: number; data?: { detail?: string } } }).response
+      if (res?.status === 403 && /username/i.test(res.data?.detail ?? '')) setProfile('no-username')
+      else setPostError(res?.data?.detail || "Couldn't post your comment. Please try again.")
+    }
     setPosting(false)
   }
 
@@ -210,7 +219,7 @@ export default function CommentSection({ provider, mangaId, chapterId, preview =
       </div>
 
       {/* Compose */}
-      {currentUserId && hasProfile ? (
+      {currentUserId && profile !== 'no-username' ? (
         <div className="mb-5">
           {replyTo && (
             <div className="flex items-center gap-2 mb-2 text-xs text-zinc-500">
@@ -230,7 +239,9 @@ export default function CommentSection({ provider, mangaId, chapterId, preview =
                 className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white placeholder-zinc-600 resize-none focus:outline-none focus:border-white/20 transition-colors"
               />
               <div className="flex justify-between items-center mt-1.5">
-                <span className="text-[11px] text-zinc-600">{body.length}/2000</span>
+                <span className="text-[11px] text-zinc-600">
+                  {postError ? <span role="alert" className="text-red-400">{postError}</span> : `${body.length}/2000`}
+                </span>
                 <button
                   onClick={handlePost}
                   disabled={!body.trim() || posting}
@@ -242,7 +253,7 @@ export default function CommentSection({ provider, mangaId, chapterId, preview =
             </div>
           </div>
         </div>
-      ) : currentUserId && !hasProfile ? (
+      ) : currentUserId ? (
         <p className="text-xs text-zinc-500 mb-4">Set a username in Settings to comment.</p>
       ) : (
         <p className="text-xs text-zinc-500 mb-4">Sign in to leave a comment.</p>

@@ -6,7 +6,7 @@ import {
   Book, Pin, PinOff, Trash2, BookOpen, HardDrive, WifiOff, CheckSquare, Square, Download,
 } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import api from '../../lib/api'
+import { backendImageProxyUrl } from '../../lib/api'
 import { buildSmartReadUrl, buildSmartMangaUrl } from '../../lib/smartUrl'
 import { getReadCount } from '../../lib/readTracking'
 import type { LibraryItem, LastReadEntry } from '../../hooks/useDashboardData'
@@ -66,7 +66,7 @@ export const DashboardMangaCard = memo(function DashboardMangaCard({
   }
 
   const coverSrc = item.cover_url
-    ? `${api.defaults.baseURL || ''}/manga/image-proxy?url=${encodeURIComponent(item.cover_url)}&api_key=${localStorage.getItem('manga-api-key') || ''}`
+    ? backendImageProxyUrl(item.cover_url)
     : null
 
   if (view === 'list') {

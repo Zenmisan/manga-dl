@@ -1,9 +1,5 @@
 import logging
-import uuid
-import shutil
-from pathlib import Path
-from datetime import datetime
-from fastapi import APIRouter, HTTPException, Response, Depends, UploadFile, File, Query, Request
+from fastapi import APIRouter, HTTPException, Response, Depends, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -200,70 +196,7 @@ async def toggle_pin(manga_title: str, filename: str, request: Request, db: Asyn
     return {"status": "not_found"}
 
 
-MAX_UPLOAD_BYTES = 300 * 1024 * 1024  # 300 MB hard cap
-
-
-@router.post("/upload")
-async def upload_manga(
-    request: Request,
-    file: UploadFile = File(...),
-    db: AsyncSession = Depends(get_db)
-):
-    """Upload a local ZIP/CBZ file to the cloud library."""
-    await _assert_admin(request)
-    if file.size and file.size > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="File exceeds 300 MB upload limit.")
-    ext = Path(file.filename).suffix.lower()
-    if ext not in ('.zip', '.cbz', '.epub'):
-        raise HTTPException(status_code=400, detail=f"Invalid format: {ext}")
-
-    temp_id = str(uuid.uuid4())
-    temp_path = Path(settings.CACHE_PATH) / f"upload_{temp_id}_{file.filename}"
-    temp_path.parent.mkdir(parents=True, exist_ok=True)
-
-    try:
-        with open(temp_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-
-        file_size = temp_path.stat().st_size
-        manga_title = file.filename.replace('.cbz', '').replace('.zip', '').replace('.epub', '')
-        if " Ch." in manga_title:
-            manga_title = manga_title.split(" Ch.")[0].strip()
-
-        remote_path = f"{manga_title}/{file.filename}"
-        if settings.SUPABASE_URL and settings.SUPABASE_SERVICE_KEY:
-            from app.core.storage import upload_file, check_and_evict
-            await check_and_evict(db, file_size)
-            await upload_file(temp_path, remote_path)
-            output_path = remote_path
-        else:
-            dest_path = Path(settings.LIBRARY_PATH) / manga_title / file.filename
-            dest_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(temp_path, dest_path)
-            output_path = str(dest_path)
-
-        record = DownloadRecord(
-            id=temp_id,
-            manga_id=f"upload:{manga_title.lower().replace(' ', '-')}",
-            chapter_id=temp_id,
-            provider="upload",
-            manga_title=manga_title,
-            chapter_title=file.filename.replace('.cbz', '').replace('.zip', '').replace('.epub', ''),
-            chapter_number=0.0,
-            status="done",
-            progress=100,
-            file_size_bytes=file_size,
-            output_path=output_path,
-            completed_at=datetime.utcnow(),
-        )
-        db.add(record)
-        await db.commit()
-        return {"status": "ok", "manga": manga_title}
-    except Exception as e:
-        log.exception("Upload failed")
-        raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        if temp_path.exists(): temp_path.unlink()
+# Server uploads were removed (2026-12-13): uploaded files stay in the browser (IndexedDB).
 
 
 @router.get("/stats")

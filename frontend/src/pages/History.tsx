@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { dedupeHistory } from '../lib/historyDedupe'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../components/common/Toast'
 import { useQueryClient } from '@tanstack/react-query'
@@ -98,7 +99,8 @@ export default function HistoryPage() {
       const key = `${e.provider}:${e.manga_id}:${e.chapter_id}`
       if (!map.has(key)) map.set(key, e)
     }
-    return Array.from(map.values()).sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+    // Same chapter read from two sources/IDs (e.g. local copy + online) shows once, newest first.
+    return dedupeHistory(Array.from(map.values()))
   }, [rawHistory])
 
   const filtered = useMemo(() => {
@@ -272,7 +274,7 @@ export default function HistoryPage() {
                             </div>
                             <div style={{ fontSize: 11.5, color: 'var(--muted2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {entry.chapter_title}
-                              {entry.last_page > 1 && <span style={{ color: 'var(--muted3)', marginLeft: 6 }}>· p.{entry.last_page}</span>}
+                              {entry.last_page > 1 && <span style={{ color: 'var(--muted3)' }}>{' · '}p.{entry.last_page}</span>}
                             </div>
                           </div>
 

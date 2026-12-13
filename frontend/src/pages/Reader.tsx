@@ -21,6 +21,7 @@ import { buildSmartReadUrl, buildSmartMangaUrl, resolveSmartManga, resolveSmartC
 import { usePageTitle } from '../lib/usePageTitle'
 import { clientDownloader } from '../lib/clientDownloader'
 import { handleReaderBack } from '../lib/readerEscape'
+import { formatChapterLabel } from '../lib/chapterLabel'
 
 const fac = new FastAverageColor()
 
@@ -119,7 +120,6 @@ export default function Reader() {
     currentPage, setCurrentPage,
     nextChapterId, prevChapterId, localTitle,
     resolvedMangaTitle, resolvedChapterTitle,
-    uploading, handleCloudUpload,
     onlinePartsRef, chapterListRef, chapterList,
     getImageUrl, isWidePage,
     saveOnlineProgress,
@@ -492,8 +492,6 @@ export default function Reader() {
         setAmbilightEnabled={setAmbilightEnabled}
         upscaling={upscaling}
         setUpscaling={setUpscaling}
-        uploading={uploading}
-        handleCloudUpload={handleCloudUpload}
         handleDownload={handleDownloadChapter}
         handleConvertToPdf={handleConvertToPdf}
         readingMode={readingMode}
@@ -507,6 +505,7 @@ export default function Reader() {
       />
 
       <ReaderViewport
+        chapterLabel={formatChapterLabel(resolvedChapterTitle, filename)}
         pages={pages}
         currentPage={currentPage}
         readingMode={readingMode}
@@ -523,7 +522,6 @@ export default function Reader() {
         prevChapterId={prevChapterId}
         skipReadChapters={skipReadChapters}
         nextChapterId={nextChapterId}
-        filename={filename}
         cropBorders={cropBorders}
         cropBordersWebtoon={cropBordersWebtoon}
         imageScale={imageScale}

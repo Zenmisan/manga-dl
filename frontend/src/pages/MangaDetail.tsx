@@ -1,7 +1,8 @@
 /* Hallmark · genre: atmospheric · macrostructure: sidebar-detail (comix.to model) · theme: app tokens · nav: sticky-header */
 import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Play, Bookmark, BookmarkCheck, Download, Star, StickyNote, X } from 'lucide-react'
+import { ClampedText } from '../components/manga/ClampedText'
+import { Play, Bookmark, BookmarkCheck, Star, StickyNote, X } from 'lucide-react'
 import { useMangaDetail } from '../hooks/useMangaDetail'
 import { MangaHeroHeader } from '../components/manga/MangaHeroHeader'
 import { MangaRatingNotes } from '../components/manga/MangaRatingNotes'
@@ -11,7 +12,7 @@ import CommentSection from '../components/comments/CommentSection'
 import { buildSmartReadUrl } from '../lib/smartUrl'
 import { buildNovelReadUrl } from '../lib/novelUrl'
 import { cn } from '../lib/utils'
-import api from '../lib/api'
+import { backendImageProxyUrl } from '../lib/api'
 import { ThemedLoadingScreen, ThemedSpinner } from '../components/common/ThemedLoader'
 import { usePageTitle } from '../lib/usePageTitle'
 
@@ -39,7 +40,6 @@ export default function MangaDetail() {
   const [imgError, setImgError] = useState(false)
   const [imgKey, setImgKey] = useState(0)
   const imgRetryCount = useRef(0)
-  const [descExpanded, setDescExpanded] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
 
   if (loading) {
@@ -61,7 +61,7 @@ export default function MangaDetail() {
   }
 
   const proxyUrl = manga.cover_url
-    ? `${api.defaults.baseURL || ''}/manga/image-proxy?url=${encodeURIComponent(manga.cover_url)}&api_key=${localStorage.getItem('manga-api-key') || ''}`
+    ? backendImageProxyUrl(manga.cover_url)
     : ''
 
   const authorText = manga.authors.join(', ') || 'Unknown Author'
@@ -128,6 +128,26 @@ export default function MangaDetail() {
                   <span className="text-[10px] font-normal opacity-60">Tap to retry</span>
                 </div>
               ) : null}
+            </div>
+
+            {/* Title + edit */}
+            <div className="mb-5">
+              <div className="flex items-start gap-2">
+                <h1
+                  className={cn(
+                    "flex-1 min-w-0 font-bold text-zinc-900 dark:text-white leading-snug tracking-tight",
+                    manga.title.length > 50
+                      ? "text-base md:text-lg"
+                      : manga.title.length > 25
+                      ? "text-lg md:text-xl"
+                      : "text-xl md:text-2xl"
+                  )}
+                  style={{ fontFamily: "var(--font-title, 'PT Serif', Georgia, serif)", overflowWrap: 'anywhere' }}
+                >
+                  {manga.title}
+                </h1>
+              </div>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 font-semibold">{authorText}</p>
             </div>
 
             {/* Stat Bar */}
@@ -212,36 +232,6 @@ export default function MangaDetail() {
                 {subscribed ? 'In Library' : 'Add to Library'}
               </button>
 
-              {isAdmin && (
-                <button
-                  onClick={handleBulkDownload}
-                  disabled={bulkLoading}
-                  className="w-full py-3 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-zinc-900 dark:text-white transition-all disabled:opacity-40 disabled:pointer-events-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-1 focus-visible:ring-offset-black"
-                >
-                  {bulkLoading ? <ThemedSpinner size="sm" /> : <Download className="w-4 h-4" />}
-                  Download All
-                </button>
-              )}
-            </div>
-
-            {/* Title + edit */}
-            <div className="mb-5">
-              <div className="flex items-start gap-2">
-                <h1
-                  className={cn(
-                    "flex-1 min-w-0 font-bold text-zinc-900 dark:text-white leading-snug tracking-tight",
-                    manga.title.length > 50
-                      ? "text-base md:text-lg"
-                      : manga.title.length > 25
-                      ? "text-lg md:text-xl"
-                      : "text-xl md:text-2xl"
-                  )}
-                  style={{ fontFamily: "var(--font-title, 'PT Serif', Georgia, serif)", overflowWrap: 'anywhere' }}
-                >
-                  {manga.title}
-                </h1>
-              </div>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 font-semibold">{authorText}</p>
             </div>
 
             {/* GENRES */}
@@ -299,24 +289,16 @@ export default function MangaDetail() {
                   Synopsis
                 </div>
                 <div className="relative">
-                  <p className={cn(
-                    'text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 transition-all',
-                    !descExpanded && 'line-clamp-4'
-                  )}>
-                    {manga.description
+                  <ClampedText
+                    className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-300"
+                    text={manga.description
                       .replace(/\*\*([^*]+)\*\*/g, '$1')
                       .replace(/\*([^*]+)\*/g, '$1')
                       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
                       .replace(/_{2,}/g, '')
                       .replace(/\n{3,}/g, '\n\n')
                       .trim()}
-                  </p>
-                  <button
-                    onClick={() => setDescExpanded(e => !e)}
-                    className="mt-1.5 text-[11px] font-bold text-[var(--accent,#dc2626)] hover:opacity-80 transition-opacity"
-                  >
-                    {descExpanded ? 'Show less ▲' : 'Read more ▼'}
-                  </button>
+                  />
                 </div>
               </div>
             )}
