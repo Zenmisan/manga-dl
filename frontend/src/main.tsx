@@ -7,8 +7,10 @@ import { ToastProvider } from './components/common/Toast.tsx'
 import { initBackendFailover } from './lib/api.ts'
 import './index.css'
 
-if (localStorage.getItem('manga-api-key') === null) {
-  localStorage.setItem('manga-api-key', 'mgdl-creator')
+// The app used to seed a shared key into every browser. It protected nothing (it shipped in this
+// bundle), so drop the stale copy; only a key the user typed in Settings is ever sent now.
+if (localStorage.getItem('manga-api-key') === 'mgdl-creator') {
+  localStorage.removeItem('manga-api-key')
 }
 
 const queryClient = new QueryClient({

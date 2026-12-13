@@ -15,7 +15,7 @@ from app.core.discovery_cache import start_discovery_refresh, stop_discovery_ref
 from app.api import manga, downloads, settings as settings_router, library, sources, auth, users, backup, support, comments as comments_router
 from app.api import discovery as discovery_router_module
 from app.providers import list_providers
-from app.core.security import verify_api_key
+from app.core.access import require_client
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
@@ -118,7 +118,7 @@ async def _global_exc_handler(request: Request, exc: Exception) -> JSONResponse:
     log.exception("Unhandled error on %s %s", request.method, request.url.path)
     return JSONResponse(status_code=500, content={"detail": "Internal server error"}, headers=headers)
 
-api_deps = [Depends(verify_api_key)]
+api_deps = [Depends(require_client)]
 app.include_router(manga.router, prefix="/api", dependencies=api_deps)
 app.include_router(downloads.router, prefix="/api", dependencies=api_deps)
 app.include_router(settings_router.router, prefix="/api", dependencies=api_deps)

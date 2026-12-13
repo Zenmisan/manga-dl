@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from curl_cffi import requests
-from app.api.manga import _assert_admin
+from app.core.access import assert_admin as _assert_admin
 from app.providers import get_provider
 from app.providers.komga import KomgaProvider
 from app.providers.suwayomi import SuwayomiProvider

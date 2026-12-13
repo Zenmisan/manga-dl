@@ -36,10 +36,6 @@ async def _get_jwks(supabase_url: str) -> dict:
     return _jwks_cache
 
 
-def _decode_unverified(token: str) -> dict:
-    return pyjwt.decode(token, options={"verify_signature": False, "verify_aud": False})
-
-
 async def _verify_with_jwks(token: str, jwks: dict) -> dict | None:
     """Try each key in JWKS until one verifies the token."""
     for key_data in jwks.get("keys", []):
@@ -70,64 +66,65 @@ def _verify_with_hs_secret(token: str, secret: str) -> dict | None:
     return None
 
 
-async def get_current_user(request: Request) -> str:
-    """Return user_id from Supabase JWT or fall back to API-key user.
-
-    Priority:
-      1. Valid Supabase JWT → real user UUID (sub claim)
-      2. Valid API key → "local-api-key-user"
-      3. 401
-    """
+async def verify_token(token: str) -> dict | None:
+    """Return the token's claims only if its signature verifies (Supabase JWKS
+    ES256, or the legacy HS256 secret). Never trusts an unverified token.
+    Raises 401 for an expired token; returns None for anything else invalid."""
     settings = get_settings()
-    api_key = request.headers.get("X-API-Key") or request.query_params.get("api_key")
-    has_valid_api_key = bool(settings.API_KEY and api_key == settings.API_KEY)
-
-    auth = request.headers.get("Authorization", "")
-    if not auth.startswith("Bearer "):
-        if has_valid_api_key:
-            return "local-api-key-user"
-        raise HTTPException(status_code=401, detail="Missing Authorization header.")
-
-    token = auth[len("Bearer "):]
-
-    # Try JWKS (ES256) first — current Supabase key type
     if settings.SUPABASE_URL:
         try:
             jwks = await _get_jwks(settings.SUPABASE_URL)
             if jwks.get("keys"):
                 payload = await _verify_with_jwks(token, jwks)
                 if payload:
-                    return payload["sub"]
+                    return payload
         except pyjwt.ExpiredSignatureError:
             raise HTTPException(status_code=401, detail="Token expired.")
         except Exception as e:
             log.warning("JWKS verification error: %s", e)
 
-    # Try legacy HS256 shared secret
     if settings.SUPABASE_JWT_SECRET:
         try:
             payload = _verify_with_hs_secret(token, settings.SUPABASE_JWT_SECRET)
             if payload:
-                return payload["sub"]
+                return payload
         except pyjwt.ExpiredSignatureError:
             raise HTTPException(status_code=401, detail="Token expired.")
         except Exception as e:
             log.warning("HS256 verification error: %s", e)
 
-    # Both verification methods failed — best-effort: trust sub claim from Supabase-shaped token
-    try:
-        unverified = _decode_unverified(token)
-        sub = unverified.get("sub")
-        iss = unverified.get("iss", "")
-        if sub and ("supabase" in iss or len(sub) == 36):
-            log.error(
-                "JWT signature unverifiable — using unverified sub as last resort. "
-                "sub=%s iss=%s. Fix SUPABASE_URL or JWT key config on Render.",
-                sub, iss,
-            )
-            return sub
-    except Exception:
-        pass
+    if not settings.SUPABASE_URL and not settings.SUPABASE_JWT_SECRET:
+        log.error("No SUPABASE_URL or SUPABASE_JWT_SECRET configured: login tokens cannot be verified.")
+    return None
+
+
+def _bearer(request: Request) -> str | None:
+    auth = request.headers.get("Authorization", "")
+    return auth[len("Bearer "):] if auth.startswith("Bearer ") else None
+
+
+async def get_current_user(request: Request) -> str:
+    """Return user_id from a signature-verified Supabase JWT, or fall back to the
+    API-key user for server-to-server calls.
+
+    Priority:
+      1. Verified Supabase JWT → real user UUID (sub claim)
+      2. Valid server API key → "local-api-key-user"
+      3. 401
+    """
+    settings = get_settings()
+    api_key = request.headers.get("X-API-Key") or request.query_params.get("api_key")
+    has_valid_api_key = bool(settings.API_KEY and api_key == settings.API_KEY)
+
+    token = _bearer(request)
+    if token is None:
+        if has_valid_api_key:
+            return "local-api-key-user"
+        raise HTTPException(status_code=401, detail="Missing Authorization header.")
+
+    payload = await verify_token(token)
+    if payload and payload.get("sub"):
+        return payload["sub"]
 
     if has_valid_api_key:
         return "local-api-key-user"
@@ -145,16 +142,15 @@ async def require_jwt_user(request: Request) -> str:
 
 
 async def get_current_user_email(request: Request) -> str | None:
-    """Extract email from Supabase JWT, returns None on any failure."""
-    auth = request.headers.get("Authorization", "")
-    if not auth.startswith("Bearer "):
+    """Email from a signature-verified Supabase JWT; None if absent or invalid."""
+    token = _bearer(request)
+    if token is None:
         return None
-    token = auth[len("Bearer "):]
     try:
-        payload = _decode_unverified(token)
-        return payload.get("email")
-    except Exception:
+        payload = await verify_token(token)
+    except HTTPException:
         return None
+    return (payload or {}).get("email")
 
 
 async def get_optional_user(request: Request) -> str | None:

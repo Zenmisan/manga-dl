@@ -27,6 +27,8 @@ class Settings(BaseSettings):
         "capacitor://localhost",
     ]
     API_KEY: str | None = None
+    # Comma-separated emails allowed to use admin endpoints (verified login token required).
+    ADMIN_EMAILS: str = "zenmisan@gmail.com"
     RESEND_API_KEY: str | None = None
     RESEND_FROM_EMAIL: str = "manga-dl <onboarding@resend.dev>"
     SUPPORT_EMAIL: str = "zenmisan@gmail.com"  # where support ticket notifications go

@@ -5,7 +5,8 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.core.supabase_auth import get_current_user, get_current_user_email, require_jwt_user
+from app.core.supabase_auth import get_current_user, require_jwt_user
+from app.core.access import assert_admin as _assert_admin
 from app.config import get_settings
 from app.services.proxy_service import (
     proxy_html_content,
@@ -22,17 +23,6 @@ from app.services.manga_service import (
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/manga", tags=["manga"])
-
-
-async def _assert_admin(request: Request):
-    """Allow if valid API key present, or if JWT email matches admin."""
-    settings = get_settings()
-    api_key = request.headers.get("X-API-Key") or request.query_params.get("api_key")
-    if settings.API_KEY and api_key == settings.API_KEY:
-        return
-    email = await get_current_user_email(request)
-    if email != "zenmisan@gmail.com":
-        raise HTTPException(status_code=403, detail="Library access is restricted to administrator.")
 
 
 class SubscribeMeta(BaseModel):

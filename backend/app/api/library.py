@@ -48,7 +48,10 @@ class ProgressUpdate(BaseModel):
 
 
 async def _assert_admin(request: Request):
-    """Pass through for all users to allow public library access."""
+    """Intentionally open: the server library is shared, and its files are read
+    from <img> tags that cannot send a login token. Uploads, progress and pins
+    still require a signed-in user through the router gate (app.core.access)
+    once API_KEY is set. See docs/FULL_APP_QA_AUDIT_20261213.md (server library)."""
     pass
 
 

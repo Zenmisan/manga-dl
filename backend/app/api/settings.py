@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from pathlib import Path
 import json
 import os
 
 from app.config import get_settings
+from app.core.access import assert_admin
 from app.providers import get_provider, list_providers, register_provider
 from app.providers.base import Provider, ProviderHealth, MangaResult, MangaDetail, ChapterResult
 
@@ -59,11 +60,13 @@ async def get_provider_settings():
 
 
 @router.post("/providers/custom")
-async def add_custom_provider(config: CustomProviderConfig):
+async def add_custom_provider(config: CustomProviderConfig, request: Request):
     """
     Register a custom provider by providing CSS selectors and URL templates.
     This creates a generic scraper that follows the given patterns.
     """
+    # Registers a scraper for every user: admin only.
+    await assert_admin(request)
     if get_provider(config.id):
         raise HTTPException(status_code=409, detail=f"Provider '{config.id}' already exists")
 

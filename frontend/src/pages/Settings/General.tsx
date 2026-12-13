@@ -142,7 +142,7 @@ export default function GeneralSettings() {
       const tid = setTimeout(() => controller.abort(), 10000)
       const res = await fetch(`${base}/sources/builtins`, {
         signal: controller.signal,
-        headers: { 'X-API-Key': key || 'mgdl-creator' }
+        headers: key ? { 'X-API-Key': key } : {},
       })
       clearTimeout(tid)
 

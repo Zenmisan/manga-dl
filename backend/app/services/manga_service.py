@@ -58,7 +58,8 @@ async def fetch_manga_updates(db: AsyncSession, user_id: str | None = None) -> l
 
 async def fetch_subscription_status(provider_id: str, manga_id: str, email: str | None, db: AsyncSession) -> bool:
     """Check subscription status for a manga."""
-    if email != "zenmisan@gmail.com":
+    from app.core.access import admin_emails
+    if (email or "").lower() not in admin_emails():
         return False
 
     record_id = f"{provider_id}:{manga_id}"
