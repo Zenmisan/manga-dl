@@ -6,6 +6,8 @@ import { useMangaUpdates } from '../lib/queries'
 import { buildSmartReadUrl } from '../lib/smartUrl'
 import api from '../lib/api'
 import { buildImageProxyUrl } from '../lib/utils'
+import { groupByDateBucket } from '../lib/notificationBuckets'
+import { usePageTitle } from '../lib/usePageTitle'
 
 interface UpdateEntry {
   manga_title: string
@@ -32,17 +34,6 @@ function saveReadSet(s: Set<string>) {
 
 function notifId(u: UpdateEntry) { return `${u.provider}:${u.manga_id}:${u.chapter_id}` }
 
-function dateBucket(iso: string | null): string {
-  if (!iso) return 'Earlier'
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return 'Earlier'
-  const days = Math.floor((Date.now() - d.getTime()) / 86400000)
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Yesterday'
-  if (days < 7) return `${days} days ago`
-  return d.toLocaleDateString('en', { month: 'short', day: 'numeric' })
-}
-
 function timeAgo(iso: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
@@ -57,6 +48,7 @@ function timeAgo(iso: string | null): string {
 }
 
 export default function NotificationsPage() {
+  usePageTitle('Notifications')
   const navigate = useNavigate()
   const { data: rawUpdates = [], isLoading } = useMangaUpdates()
   const updates = rawUpdates as UpdateEntry[]
@@ -81,24 +73,8 @@ export default function NotificationsPage() {
 
   const unreadCount = updates.filter(u => !readSet.has(notifId(u))).length
 
-  // Group by date bucket
-  const buckets = useMemo(() => {
-    const map = new Map<string, UpdateEntry[]>()
-    for (const u of updates) {
-      const bucket = dateBucket(u.published_at)
-      if (!map.has(bucket)) map.set(bucket, [])
-      map.get(bucket)!.push(u)
-    }
-    const BUCKET_ORDER = ['Today', 'Yesterday']
-    return [...map.entries()].sort(([a], [b]) => {
-      const ai = BUCKET_ORDER.indexOf(a)
-      const bi = BUCKET_ORDER.indexOf(b)
-      if (ai !== -1 && bi !== -1) return ai - bi
-      if (ai !== -1) return -1
-      if (bi !== -1) return 1
-      return a.localeCompare(b)
-    })
-  }, [updates])
+  // Group by date bucket, newest first
+  const buckets = useMemo(() => groupByDateBucket(updates), [updates])
 
   return (
     <div className="min-h-full flex flex-col">

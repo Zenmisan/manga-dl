@@ -20,6 +20,7 @@ import { markRead } from '../lib/readTracking'
 import { buildSmartReadUrl, buildSmartMangaUrl, resolveSmartManga, resolveSmartContext } from '../lib/smartUrl'
 import { usePageTitle } from '../lib/usePageTitle'
 import { clientDownloader } from '../lib/clientDownloader'
+import { handleReaderBack } from '../lib/readerEscape'
 
 const fac = new FastAverageColor()
 
@@ -220,7 +221,16 @@ export default function Reader() {
     navigate(-1)
   }, [navigate, mangaTitle, filename, location.search, resolvedMangaTitle, onlinePartsRef])
 
-  useAndroidFeatures({ navigate, ambilightColor, onBack: handleBack })
+  // Escape / Android back / gamepad back: close an open panel first, exit only when none is open.
+  const handleBackOrClosePanel = useCallback(() => {
+    handleReaderBack(
+      { settings: showSettingsSheet, comments: showCommentSheet },
+      () => { setShowSettingsSheet(false); setShowCommentSheet(false) },
+      handleBack,
+    )
+  }, [showSettingsSheet, showCommentSheet, handleBack])
+
+  useAndroidFeatures({ navigate, ambilightColor, onBack: handleBackOrClosePanel })
 
   const {
     nextPage, prevPage,
@@ -231,7 +241,7 @@ export default function Reader() {
     pages, currentPage, setCurrentPage,
     readingMode, dualPageSpread, tapZoneLayout, hapticFeedback, skipReadChapters,
     onlinePartsRef, chapterListRef, nextChapterId, prevChapterId, mangaTitle, navigate,
-    readerFilters, setReaderFilters, isWidePage, onExit: handleBack,
+    readerFilters, setReaderFilters, isWidePage, onExit: handleBackOrClosePanel,
     readingDirection: readingMode === 'manga-rtl' ? 'rtl' : 'ltr',
     onToggleUi: handleTap,
     onToggleShortcuts: () => setShowShortcutOverlay(prev => !prev),

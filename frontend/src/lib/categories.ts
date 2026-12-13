@@ -54,6 +54,31 @@ export function setMangaCategory(mangaTitle: string, category: string, assigned:
   pushCategoriesToCloud()
 }
 
+/**
+ * Pure: return new assignments with `status` (one of DEFAULT_CATEGORIES) as the
+ * title's only status. Custom categories are kept. `null` clears the status.
+ */
+export function applyStatus(
+  assignments: Record<string, string[]>,
+  mangaTitle: string,
+  status: string | null,
+): Record<string, string[]> {
+  const key = (mangaTitle ?? '').toLowerCase().trim()
+  const kept = (assignments[key] || []).filter(c => !DEFAULT_CATEGORIES.includes(c))
+  return { ...assignments, [key]: status ? [...kept, status] : kept }
+}
+
+/** The status (one of DEFAULT_CATEGORIES) in a title's category list, if any. */
+export function getStatusFromList(categories: string[]): string | null {
+  return categories.find(c => DEFAULT_CATEGORIES.includes(c)) ?? null
+}
+
+/** Set (or clear with null) a title's reading status and sync it to the cloud. */
+export function setMangaStatus(mangaTitle: string, status: string | null) {
+  localStorage.setItem(ASSIGN_KEY, JSON.stringify(applyStatus(getMangaCategories(), mangaTitle, status)))
+  pushCategoriesToCloud()
+}
+
 export function getMangasByCategory(category: string): string[] {
   const all = getMangaCategories()
   return Object.entries(all)

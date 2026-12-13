@@ -11,7 +11,11 @@ import { ThemedSkeletonGrid } from '../components/common/ThemedLoader'
 import type { LibraryItem } from '../hooks/useDashboardData'
 import { usePageTitle } from '../lib/usePageTitle'
 import { markAllRead } from '../lib/readTracking'
-import api from '../lib/api'
+import { fetchLibraryChapters } from '../lib/libraryChapters'
+import { sortChaptersForDownload } from '../lib/chapterOrder'
+import { clientDownloader } from '../lib/clientDownloader'
+import { DEFAULT_CATEGORIES, getMangaCategoryList, getStatusFromList, setMangaStatus } from '../lib/categories'
+import { useToast } from '../components/common/Toast'
 
 export default function Dashboard() {
   usePageTitle('Library')
@@ -21,8 +25,9 @@ export default function Dashboard() {
     selectedItems, setSelectedItems, showSortPanel, setShowSortPanel,
     activeCategory, setActiveCategory, categories, isAdmin, lastReadMap, handleUpload,
     handleScanFolder, handleDeleteItem, handleBulkDelete, togglePin, displayedItems,
-    pinnedFiles,
+    pinnedFiles, bumpCategories,
   } = useDashboardData()
+  const { show: toast } = useToast()
 
   const [density, setDensity] = useState<'large' | 'compact'>(() =>
     (localStorage.getItem('manga-dl-library-density') as 'large' | 'compact') ?? 'large'
@@ -42,7 +47,8 @@ export default function Dashboard() {
     e.preventDefault()
     e.stopPropagation()
     const x = Math.min(e.clientX, window.innerWidth - 200)
-    const y = Math.min(e.clientY, window.innerHeight - 180)
+    // Menu is ~3 actions + 5 statuses tall; keep it on screen.
+    const y = Math.max(8, Math.min(e.clientY, window.innerHeight - 440))
     setContextMenu({ x, y, item })
   }, [selectMode])
 
@@ -55,17 +61,47 @@ export default function Dashboard() {
       setReadTrackingRev((r) => r + 1)
     } else if (item.provider && item.provider_manga_id) {
       try {
-        const res = await api.get(`/manga/${item.provider}/${item.provider_manga_id}`)
-        const chs = (res.data?.chapters || []).map((c: { id: string }) => c.id)
+        const chs = (await fetchLibraryChapters(item.provider, item.provider_manga_id)).map(c => c.id)
         if (chs.length > 0) {
           markAllRead(item.provider, item.provider_manga_id, chs)
           setReadTrackingRev((r) => r + 1)
+          toast(`Marked ${chs.length} chapters of ${item.title} as read`, 'success')
         }
       } catch (e) {
         console.error('Failed to mark all chapters as read:', e)
+        toast(`Couldn't load chapters for ${item.title}`, 'error')
       }
     }
-  }, [])
+  }, [toast])
+
+  const handleDownloadAll = useCallback(async (item: LibraryItem) => {
+    setContextMenu(null)
+    if (item.isLocal || !item.provider || !item.provider_manga_id) {
+      toast('This title is already stored locally', 'info')
+      return
+    }
+    const provider = item.provider
+    const mangaId = item.provider_manga_id
+    try {
+      const chapters = sortChaptersForDownload(await fetchLibraryChapters(provider, mangaId))
+      if (chapters.length === 0) {
+        toast(`No chapters found for ${item.title}`, 'error')
+        return
+      }
+      clientDownloader.enqueueBulk(chapters.map(ch => ({
+        provider,
+        mangaId,
+        chapterId: ch.id,
+        mangaTitle: item.title,
+        chapterTitle: ch.title,
+        chapterNumber: ch.number,
+      })))
+      toast(`Queued ${chapters.length} chapters of ${item.title}`, 'success')
+    } catch (e) {
+      console.error('Failed to queue downloads:', e)
+      toast(`Couldn't load chapters for ${item.title}`, 'error')
+    }
+  }, [toast])
 
   useEffect(() => {
     if (!contextMenu) return
@@ -340,6 +376,24 @@ export default function Dashboard() {
           <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--muted2)', fontSize: 14 }}>
             No manga matching "{searchQuery}"
           </div>
+        ) : filteredItems.length === 0 && (activeCategory || filter !== 'all' || contentFilter !== 'all') ? (
+          <div style={{ padding: '60px 0', textAlign: 'center', color: 'var(--muted2)', fontSize: 14, maxWidth: 420, margin: '0 auto', lineHeight: 1.7 }}>
+            <p style={{ margin: '0 0 6px', fontWeight: 800, color: 'var(--fg)' }}>
+              {activeCategory ? `No titles in ${activeCategory} yet` : 'No titles match this filter'}
+            </p>
+            <p style={{ margin: '0 0 18px' }}>
+              {activeCategory
+                ? 'Right-click a title in your library and choose a status to add it here.'
+                : 'Try a different filter to see the rest of your library.'}
+            </p>
+            <button
+              onClick={() => { setActiveCategory(null); setFilter('all'); setContentFilter('all') }}
+              className="btn-secondary"
+              style={{ fontSize: 12 }}
+            >
+              Show all titles
+            </button>
+          </div>
         ) : filteredItems.length === 0 ? (
           /* Hallmark · genre: atmospheric · empty state redesign · R2 Dashboard */
           <motion.div
@@ -467,10 +521,7 @@ export default function Dashboard() {
             },
             {
               label: 'Download All',
-              action: () => {
-                navigate(`/downloads?manga=${encodeURIComponent(contextMenu.item.title)}`)
-                setContextMenu(null)
-              },
+              action: () => handleDownloadAll(contextMenu.item),
             },
             {
               label: 'Remove from Library',
@@ -509,6 +560,44 @@ export default function Dashboard() {
               {row.label}
             </button>
           ))}
+          {(() => {
+            const current = getStatusFromList(getMangaCategoryList(contextMenu.item.title))
+            return (
+              <div role="group" aria-label="Reading status" style={{ borderTop: '1px solid rgba(255,255,255,0.08)', marginTop: 4, paddingTop: 4 }}>
+                <p style={{ margin: 0, padding: '6px 14px 2px', fontSize: 10, fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--muted3)' }}>
+                  Status
+                </p>
+                {DEFAULT_CATEGORIES.map((status) => {
+                  const active = status === current
+                  return (
+                    <button
+                      key={status}
+                      role="menuitemradio"
+                      aria-checked={active}
+                      onClick={() => {
+                        const item = contextMenu.item
+                        setMangaStatus(item.title, active ? null : status)
+                        bumpCategories()
+                        setContextMenu(null)
+                        toast(active ? `Removed ${item.title} from ${status}` : `Moved ${item.title} to ${status}`, 'success')
+                      }}
+                      style={{
+                        display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between',
+                        padding: '8px 14px', borderRadius: 8, fontSize: 13, fontWeight: active ? 800 : 600,
+                        color: active ? 'var(--accent)' : 'var(--fg)', background: 'transparent', border: 'none',
+                        cursor: 'pointer', minHeight: 36, textAlign: 'left',
+                      }}
+                      onMouseEnter={(e) => { ;(e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)' }}
+                      onMouseLeave={(e) => { ;(e.currentTarget as HTMLElement).style.background = 'transparent' }}
+                    >
+                      {status}
+                      {active && <span aria-hidden="true">✓</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            )
+          })()}
         </div>
       )}
 

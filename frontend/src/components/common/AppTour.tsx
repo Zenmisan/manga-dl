@@ -390,8 +390,8 @@ export default function AppTour({ onDone }: Props) {
         <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.82)', pointerEvents: 'none' }} />
       )}
 
-      {/* Click backdrop to skip */}
-      <div style={{ position: 'absolute', inset: 0 }} onClick={dismiss} aria-hidden="true" />
+      {/* Backdrop swallows clicks; a stray click must not end the tour (use Skip or ✕). */}
+      <div style={{ position: 'absolute', inset: 0 }} aria-hidden="true" />
 
       {/* Tour card */}
       <AnimatePresence mode="wait">

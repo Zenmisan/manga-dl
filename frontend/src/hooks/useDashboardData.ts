@@ -83,9 +83,8 @@ export function useDashboardData() {
   const [showSortPanel, setShowSortPanel] = useState(false)
   const [activeCategory, setActiveCategoryState] = useState<string | null>(() => {
     try {
-      const param = new URLSearchParams(window.location.search).get('category')
-      if (param) return param
-      return sessionStorage.getItem('manga-dl-active-category') || null
+      // Only the URL decides the category: a bare /r always opens on "All".
+      return new URLSearchParams(window.location.search).get('category') || null
     } catch {
       return null
     }
@@ -94,13 +93,12 @@ export function useDashboardData() {
   const setActiveCategory = useCallback((cat: string | null) => {
     setActiveCategoryState(cat)
     try {
+      sessionStorage.removeItem('manga-dl-active-category') // legacy key; no longer read
       if (cat) {
-        sessionStorage.setItem('manga-dl-active-category', cat)
         const url = new URL(window.location.href)
         url.searchParams.set('category', cat)
         window.history.replaceState(null, '', url.pathname + url.search)
       } else {
-        sessionStorage.removeItem('manga-dl-active-category')
         const url = new URL(window.location.href)
         url.searchParams.delete('category')
         window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''))
@@ -108,6 +106,9 @@ export function useDashboardData() {
     } catch { /* non-fatal */ }
   }, [])
   const [categories] = useState(() => getCategories())
+  // Bumped whenever a title's status changes so filtered views recompute.
+  const [categoryRev, setCategoryRev] = useState(0)
+  const bumpCategories = useCallback(() => setCategoryRev(r => r + 1), [])
   const [localItems, setLocalItems] = useState<LibraryItem[]>([])
   const [supabaseSubItems, setSupabaseSubItems] = useState<LibraryItem[]>(() => {
     const cached = getCachedSubscriptions()
@@ -152,11 +153,13 @@ export function useDashboardData() {
 
   const lastReadMap = useMemo<Record<string, LastReadEntry>>(() => {
     const map: Record<string, LastReadEntry> = {}
-    for (const entry of (historyRaw ?? []) as Array<{ manga_title?: string; provider_id: string; manga_id: string; chapter_id: string; chapter_title?: string }>) {
+    for (const entry of (historyRaw ?? []) as Array<{ manga_title?: string; provider?: string; provider_id?: string; manga_id: string; chapter_id: string; chapter_title?: string }>) {
       const key = entry.manga_title?.toLowerCase().trim()
-      if (key && !map[key]) {
+      // /users/history returns `provider`; older cached shapes used `provider_id`.
+      const provider = entry.provider ?? entry.provider_id
+      if (key && provider && !map[key]) {
         map[key] = {
-          provider: entry.provider_id,
+          provider,
           mangaId: entry.manga_id,
           chapterId: entry.chapter_id,
           mangaTitle: entry.manga_title ?? '',
@@ -548,14 +551,16 @@ export function useDashboardData() {
     }
 
     return [...pinned.sort(sortFn), ...unpinned.sort(sortFn)]
-  }, [items, activeCategory, filter, pinnedFiles, sort])
+  // categoryRev is intentional: statuses live in localStorage, so this is the only signal they changed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, activeCategory, filter, pinnedFiles, sort, categoryRev])
 
   return {
     navigate, queryClient, libraryRaw, loading, refreshing, backendDown, refetchLibrary,
     historyRaw, view, setView, selectedManga, setSelectedManga, pinnedFiles,
     uploading, isDesktop, sort, setSort, filter, setFilter, selectMode, setSelectMode,
     selectedItems, setSelectedItems, gridColumns, showSortPanel, setShowSortPanel,
-    activeCategory, setActiveCategory, categories, localItems, bannerDismissed,
+    activeCategory, setActiveCategory, categories, bumpCategories, localItems, bannerDismissed,
     setBannerDismissed, isDragOver, isAdmin, items, lastReadMap, handleUpload,
     handleScanFolder, handleDeleteItem, handleBulkDelete, togglePin, displayedItems,
   }

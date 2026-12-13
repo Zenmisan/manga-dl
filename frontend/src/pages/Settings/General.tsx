@@ -352,8 +352,8 @@ export default function GeneralSettings() {
 
         <div style={ROW}>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--fg)' }}>Auto-Download</div>
-            <div style={{ fontSize: 12, color: 'var(--muted2)', marginTop: 3 }}>Download new chapters when on Wi-Fi</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--fg)' }}>Sync on Wi-Fi Only</div>
+            <div style={{ fontSize: 12, color: 'var(--muted2)', marginTop: 3 }}>Only check your library for new chapters when on Wi-Fi</div>
           </div>
           <Toggle on={syncWifiOnly} onToggle={() => setSyncWifiOnly(!syncWifiOnly)} />
         </div>

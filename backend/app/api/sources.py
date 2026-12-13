@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from curl_cffi import requests
+from app.api.manga import _assert_admin
 from app.providers import get_provider
 from app.providers.komga import KomgaProvider
 from app.providers.suwayomi import SuwayomiProvider
@@ -130,7 +131,9 @@ class SuwayomiConfig(BaseModel):
 
 
 @router.post("/configure/komga")
-async def configure_komga(config: KomgaConfig):
+async def configure_komga(config: KomgaConfig, request: Request):
+    # Changes the provider for every user and makes the server fetch the given URL: admin only.
+    await _assert_admin(request)
     provider = get_provider("komga")
     if not isinstance(provider, KomgaProvider):
         raise HTTPException(500, "Komga provider not registered")
@@ -139,7 +142,9 @@ async def configure_komga(config: KomgaConfig):
 
 
 @router.post("/configure/suwayomi")
-async def configure_suwayomi(config: SuwayomiConfig):
+async def configure_suwayomi(config: SuwayomiConfig, request: Request):
+    # Changes the provider for every user and makes the server fetch the given URL: admin only.
+    await _assert_admin(request)
     provider = get_provider("suwayomi")
     if not isinstance(provider, SuwayomiProvider):
         raise HTTPException(500, "Suwayomi provider not registered")

@@ -16,7 +16,7 @@ var extension = {
     var doc = new DOMParser().parseFromString(data.html, 'text/html');
     var results = [];
     doc.querySelectorAll('div.col-novel-main > div.list-novel > div.row').forEach(function(h) {
-      var divs = h.querySelectorAll('> div > div');
+      var divs = h.querySelectorAll(':scope > div > div');
       var poster = null;
       var img = divs[0] ? divs[0].querySelector('img') : null;
       if (img) {
@@ -111,7 +111,7 @@ var extension = {
     var doc = new DOMParser().parseFromString(data.html, 'text/html');
     var results = [];
     doc.querySelectorAll('div.list-novel > div.row').forEach(function(h) {
-      var divs = h.querySelectorAll('> div > div');
+      var divs = h.querySelectorAll(':scope > div > div');
       var img = divs[0] ? divs[0].querySelector('img') : null;
       var cover = img ? img.getAttribute('src') : null;
       var titleHeader = divs[1] ? divs[1].querySelector('h3.novel-title > a') : null;
@@ -130,7 +130,7 @@ var extension = {
     var doc = new DOMParser().parseFromString(data.html, 'text/html');
     var results = [];
     doc.querySelectorAll('div.list-novel > div.row').forEach(function(h) {
-      var divs = h.querySelectorAll('> div > div');
+      var divs = h.querySelectorAll(':scope > div > div');
       var img = divs[0] ? divs[0].querySelector('img') : null;
       var cover = img ? img.getAttribute('src') : null;
       var titleHeader = divs[1] ? divs[1].querySelector('h3.novel-title > a') : null;
