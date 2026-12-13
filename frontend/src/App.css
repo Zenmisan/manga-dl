@@ -1,7 +1,0 @@
-/* Reset and Global Styles are in index.css */
-@layer base {
-  :root {
-    --accent-bg: rgba(239, 68, 68, 0.1);
-    --accent-border: rgba(239, 68, 68, 0.2);
-  }
-}

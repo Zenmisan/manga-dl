@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import api from '../lib/api'
+import { usePageTitle } from '../lib/usePageTitle'
 import {
   ChevronLeft,
   Library, Search, BarChart2, Globe, Download, Settings,
@@ -85,9 +86,9 @@ for (const item of icons) {
 
 const NAV_CARDS = [
   { icon: Library, label: 'Library', desc: 'Saved manga & reading lists', color: 'var(--accent)' },
-  { icon: DL, label: 'Downloads', desc: 'Offline chapters ready to read', color: 'var(--accent)' },
-  { icon: RefreshCw, label: 'Updates', desc: 'New chapters for your library', color: 'var(--accent)' },
+  { icon: Search, label: 'Search', desc: 'Discover & search across all sources', color: 'var(--accent)' },
   { icon: Globe, label: 'Sources', desc: 'Manage your content providers', color: 'var(--accent)' },
+  { icon: DL, label: 'Downloads', desc: 'Offline chapters ready to read', color: 'var(--accent)' },
 ]
 
 const FAQS = [
@@ -99,6 +100,7 @@ const FAQS = [
 ]
 
 export default function HelpPage() {
+  usePageTitle('Help')
   const navigate = useNavigate()
   const [openFaq, setOpenFaq] = useState<number | null>(null)
 

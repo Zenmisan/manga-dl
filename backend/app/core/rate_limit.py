@@ -11,7 +11,7 @@ log = logging.getLogger(__name__)
 MAX_PAYLOAD_BYTES = 10 * 1024 * 1024
 
 # Sliding Window Rate Limits
-DEFAULT_MAX_REQUESTS_PER_MINUTE = 120
+DEFAULT_MAX_REQUESTS_PER_MINUTE = 300
 STRICT_MAX_REQUESTS_PER_MINUTE = 30
 
 
@@ -50,13 +50,14 @@ class RateLimitAndSecurityMiddleware(BaseHTTPMiddleware):
         else:
             client_ip = "unknown"
 
-        # Bypass rate limits for health checks and local static assets
+        # Bypass rate limits for CORS preflights, health checks, and local static assets
         path = request.url.path
-        if path in ("/health", "/", "/robots.txt", "/sitemap.xml") or path.startswith("/assets/"):
+        if request.method == "OPTIONS" or path in ("/health", "/api/health", "/", "/robots.txt", "/sitemap.xml") or path.startswith("/assets/"):
             return await call_next(request)
 
-        # Stricter rate limits on sensitive public endpoints (contact ticket / proxy)
-        is_strict = path.startswith("/api/support") or path.startswith("/api/manga/proxy")
+        # Stricter rate limits only on public email/contact endpoints;
+        # /api/manga/proxy is called 25-30x per multi-source search so it uses the normal limit.
+        is_strict = path.startswith("/api/support")
         limit = STRICT_MAX_REQUESTS_PER_MINUTE if is_strict else self.max_requests
 
         now = time.time()

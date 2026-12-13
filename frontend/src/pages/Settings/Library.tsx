@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Shuffle, CheckCircle2 } from 'lucide-react'
 import { ThemedSpinner } from '../../components/common/ThemedLoader'
+import { useToast } from '../../components/common/Toast'
 import { motion } from 'framer-motion'
 import api from '../../lib/api'
+import { ExtensionManager } from '../../lib/extensions'
 
 const INPUT_STYLE: React.CSSProperties = { width: '100%', padding: '11px 14px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--surface-hover)', fontSize: 13, color: 'var(--fg)', outline: 'none', boxSizing: 'border-box' }
 
@@ -18,6 +20,7 @@ function CardLabel({ icon: Icon, title }: { icon: React.ElementType; title: stri
 }
 
 export default function LibrarySettings() {
+  const { show, confirm } = useToast()
   const [migrationSearch, setMigrationSearch] = useState('')
   const [migrationResults, setMigrationResults] = useState<{ id: string; title: string; cover_url?: string; provider: string }[]>([])
   const [migrationSearching, setMigrationSearching] = useState(false)
@@ -103,9 +106,22 @@ export default function LibrarySettings() {
                   const q = (document.getElementById('mig-target-search') as HTMLInputElement)?.value || migrationSource.title
                   setMigrationSearching(true)
                   try {
-                    const res = await api.get('/manga/search', { params: { q, providers: 'all' } })
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    setMigrationResults(res.data.filter((r: any) => r.provider !== migrationSource.old_provider).slice(0, 15))
+                    const mgr = ExtensionManager.getInstance()
+                    await mgr.init()
+                    const candidates = Array.from(mgr.extensions.values()).filter(ext => ext.id !== migrationSource.old_provider)
+                    const settled = await Promise.allSettled(
+                      candidates.slice(0, 8).map(async ext => {
+                        const items = (await ext.search(q, 1)) as Array<{ id: string; title: string; cover_url?: string | null; provider?: string }>
+                        return (items || []).slice(0, 3).map(item => ({
+                          id: item.id,
+                          title: item.title,
+                          cover_url: item.cover_url ?? undefined,
+                          provider: item.provider || ext.id,
+                        }))
+                      })
+                    )
+                    const merged = settled.flatMap(r => (r.status === 'fulfilled' ? r.value : []))
+                    setMigrationResults(merged.slice(0, 15))
                   } catch { setMigrationResults([]) }
                   setMigrationSearching(false)
                 }}
@@ -140,13 +156,19 @@ export default function LibrarySettings() {
         {migrationSource && migrationTarget && (
           <button
             onClick={async () => {
-              if (!confirm(`Migrate "${migrationSource.title}" from ${migrationSource.old_provider} to "${migrationTarget.title}" on ${migrationTarget.provider}?`)) return
+              const ok = await confirm({
+                title: 'Confirm Migration',
+                message: `Migrate "${migrationSource.title}" from ${migrationSource.old_provider} to "${migrationTarget.title}" on ${migrationTarget.provider}?`,
+                confirmLabel: 'Migrate',
+              })
+              if (!ok) return
               setMigrating(true)
               try {
                 await api.post('/manga/migrate', { old_provider: migrationSource.old_provider, old_manga_id: migrationSource.old_manga_id, new_provider: migrationTarget.provider, new_manga_id: migrationTarget.id })
                 setMigrationDone(true); setMigrationSource(null); setMigrationTarget(null); setMigrationSearch('')
+                show('Migration complete.', 'success')
                 setTimeout(() => setMigrationDone(false), 4000)
-              } catch { alert('Migration failed. Check server logs.') }
+              } catch { show('Migration failed. Check server logs.', 'error') }
               setMigrating(false)
             }}
             disabled={migrating} className="btn-primary"

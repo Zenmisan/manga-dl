@@ -59,20 +59,22 @@ function useGlobalNotifications() {
   const wsRef = useRef<WebSocket | null>(null)
 
   useEffect(() => {
-    if (!('Notification' in window)) return
+    // Only connect to the local backend download queue WebSocket in Tauri desktop mode;
+    // the web PWA runs downloads client-side and Firebase Hosting does not proxy /api/downloads/ws.
+    const isTauri = typeof window !== 'undefined' && !!(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__
+    if (!isTauri || !('Notification' in window)) return
 
     const notificationsEnabled = localStorage.getItem('notifications-enabled') === 'true'
     if (!notificationsEnabled) return
 
     let destroyed = false
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
     const connect = async () => {
-      const apiBase = (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__
-        ? 'http://127.0.0.1:8000/api'
-        : window.location.origin + '/api'
+      if (destroyed) return
+      const apiBase = 'http://127.0.0.1:8000/api'
       const apiKey = localStorage.getItem('manga-api-key') || ''
-      const protocol = apiBase.startsWith('https') ? 'wss' : 'ws'
-      const wsBase = apiBase.replace(/^https?/, protocol).replace('/api', '') + '/api/downloads/ws'
+      const wsBase = apiBase.replace(/^https?/, 'ws').replace('/api', '') + '/api/downloads/ws'
       const params = new URLSearchParams()
       if (apiKey) params.set('api_key', apiKey)
       const { supabase } = await import('./lib/supabase')
@@ -98,13 +100,16 @@ function useGlobalNotifications() {
       }
 
       ws.onclose = () => {
-        setTimeout(connect, 10_000)
+        if (!destroyed) {
+          reconnectTimer = setTimeout(connect, 10_000)
+        }
       }
     }
 
     connect().catch(console.error)
     return () => {
       destroyed = true
+      if (reconnectTimer) clearTimeout(reconnectTimer)
       wsRef.current?.close()
     }
   }, [])
@@ -357,7 +362,7 @@ function BottomNav() {
     >
       {navItems.map((item) => {
         const active = location.pathname === item.path ||
-          (item.path === '/settings' && location.pathname.startsWith('/settings'))
+          (item.path === '/more' && location.pathname.startsWith('/settings'))
         const tourId = item.path === '/r' ? 'library'
           : item.path === '/search' ? 'search'
           : item.path === '/sources' ? 'sources'
@@ -544,6 +549,7 @@ function App() {
                 <Route path="/more" element={<MorePage />} />
                 <Route path="/notifications" element={<NotificationsPage />} />
                 <Route path="/search" element={<SearchPage />} />
+                <Route path="/browse" element={<Navigate to="/browse/popular" replace />} />
                 <Route path="/browse/:category" element={<BrowsePage />} />
                 <Route path="/browse/source/:sourceId" element={<BrowsePage />} />
                 <Route path="/stats" element={<StatsPage />} />
@@ -563,16 +569,11 @@ function App() {
                 <Route path="/read/:mangaTitle/:filename" element={<Reader />} />
                 <Route path="/read/novel/:provider/:novelId/:chapterId" element={<NovelReader />} />
                 <Route path="/local/:localId" element={<LocalMangaDetail />} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                <Route path="/terms" element={<TermsPage />} />
                 <Route path="/help" element={<HelpPage />} />
                 <Route path="/guide/import" element={<ImportGuide />} />
                 <Route path="/import-guide" element={<ImportGuide />} />
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/updates" element={<UpdatesPage />} />
-                <Route path="/onboarding" element={<OnboardingPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/profile/:userId" element={<ProfilePage />} />
                 <Route path="/u/:userId" element={<ProfilePage />} />

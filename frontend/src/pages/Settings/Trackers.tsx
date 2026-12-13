@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { CheckCircle2, LogOut, Save, Share2 } from 'lucide-react'
 import { ThemedSpinner } from '../../components/common/ThemedLoader'
+import { useToast } from '../../components/common/Toast'
 import { motion } from 'framer-motion'
 import api from '../../lib/api'
 
@@ -59,6 +60,7 @@ function evictStaleClients() {
 evictStaleClients()
 
 export default function TrackerSettings() {
+  const { show } = useToast()
   const [anilistToken, setAnilistToken] = useState(localStorage.getItem('anilist-token') || '')
   const [anilistClientId, setAnilistClientId] = useState(localStorage.getItem('anilist-client-id') || '')
   const [showAdvancedAnilist, setShowAdvancedAnilist] = useState(false)
@@ -98,7 +100,7 @@ export default function TrackerSettings() {
         setAnilistToken(res.data.access_token)
         if (res.data.username) setUserName(res.data.username)
       })
-      .catch(err => { const detail = err?.response?.data?.detail || err?.message || String(err); console.error('AniList auth failed:', err); alert('AniList login failed: ' + detail) })
+      .catch(err => { const detail = err?.response?.data?.detail || err?.message || String(err); console.error('AniList auth failed:', err); show('AniList login failed: ' + detail, 'error') })
   }, [])
 
   useEffect(() => {
@@ -112,7 +114,7 @@ export default function TrackerSettings() {
     window.history.replaceState(null, '', window.location.pathname)
     api.post('/auth/mal/token', { client_id: clientId, code, code_verifier: verifier, redirect_uri: window.location.origin + '/settings/trackers' })
       .then(res => { localStorage.setItem('mal-token', res.data.access_token); localStorage.setItem('mal-username', res.data.username); localStorage.removeItem('mal-code-verifier'); setMalUser(res.data.username) })
-      .catch(err => { const detail = err?.response?.data?.detail || err?.message || String(err); console.error('MAL auth failed:', err); alert('MAL login failed: ' + detail) })
+      .catch(err => { const detail = err?.response?.data?.detail || err?.message || String(err); console.error('MAL auth failed:', err); show('MAL login failed: ' + detail, 'error') })
       .finally(() => setMalLoading(false))
   }, [])
 
@@ -126,7 +128,7 @@ export default function TrackerSettings() {
     const token = manualAnilistToken.trim()
     if (!token) return
     const name = await fetchAniListUsername(token)
-    if (!name) { alert('Invalid token | could not verify with AniList.'); return }
+    if (!name) { show('Invalid token | could not verify with AniList.', 'error'); return }
     localStorage.setItem('anilist-token', token)
     setAnilistToken(token)
     setUserName(name)
@@ -145,7 +147,7 @@ export default function TrackerSettings() {
   const handleMALLogout = () => { localStorage.removeItem('mal-token'); localStorage.removeItem('mal-username'); localStorage.removeItem('mal-code-verifier'); setMalUser('') }
 
   const handleKitsuLogin = async () => {
-    if (!kitsuEmail.trim() || !kitsuPass.trim()) { alert('Enter your Kitsu email and password.'); return }
+    if (!kitsuEmail.trim() || !kitsuPass.trim()) { show('Enter your Kitsu email and password.', 'warning'); return }
     setKitsuLoading(true)
     try {
       const res = await fetch('https://kitsu.io/api/oauth/token', {
@@ -170,7 +172,7 @@ export default function TrackerSettings() {
       const username = meData.data?.[0]?.attributes?.name ?? kitsuEmail
       localStorage.setItem('kitsu-token', token); localStorage.setItem('kitsu-username', username)
       setKitsuUser(username); setKitsuEmail(''); setKitsuPass('')
-    } catch (err) { console.error(err); alert(`Kitsu login failed: ${(err as Error).message}`) }
+    } catch (err) { console.error(err); show(`Kitsu login failed: ${(err as Error).message}`, 'error') }
     finally { setKitsuLoading(false) }
   }
   const handleKitsuLogout = () => { localStorage.removeItem('kitsu-token'); localStorage.removeItem('kitsu-username'); setKitsuUser('') }
@@ -428,7 +430,7 @@ export default function TrackerSettings() {
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--fg)', marginBottom: 8 }}>{t.label}</div>
             <div style={{ display: 'flex', gap: 8 }}>
               <input value={t.val} onChange={e => t.set(e.target.value)} type="password" placeholder={t.placeholder} style={{ ...INPUT_STYLE, flex: 1, width: 'auto' }} />
-              <button onClick={() => { localStorage.setItem(t.key, t.val); alert(`${t.label} token saved.`) }} disabled={!t.val.trim()} className="btn-secondary" style={{ flexShrink: 0, fontSize: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button onClick={() => { localStorage.setItem(t.key, t.val); show(`${t.label} token saved.`, 'success') }} disabled={!t.val.trim()} className="btn-secondary" style={{ flexShrink: 0, fontSize: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Save style={{ width: 13, height: 13 }} /> Save
               </button>
               {t.val && <button onClick={() => { localStorage.removeItem(t.key); t.set('') }} style={{ padding: '0 10px', fontSize: 12, fontWeight: 700, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer' }}>Logout</button>}

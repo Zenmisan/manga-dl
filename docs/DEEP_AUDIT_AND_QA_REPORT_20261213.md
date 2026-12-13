@@ -43,6 +43,28 @@ Interactive session in Brave (Landing -> Onboarding -> Search; paused on Step 3/
 7. **Copy & UI Polish**: Landing says `"50+ sources"` while Onboarding says `"30+ manga and novel sources"`; Search input shows two magnifying glass icons (left + right).
 8. **Brave Shields Note**: `GET https://manga-dl.onrender.com/health` was blocked by Brave Shields (`ERR_BLOCKED_BY_CLIENT`), triggering failover to `manga-dl-3evr.onrender.com`.
 
+### Live Agent Chrome QA Findings (User's Real Signed-In Brave Profile)
+Walkthrough completed Dashboard (`/r`) and Manga Detail (`/manga/absolute-sword-sense-as`) before pausing at Reader (Section 3) due to MCP prompt timeouts:
+1. **Dashboard Context Menu Swallowed Below `768px`**: `onContextMenu` calls `e.preventDefault()` while the menu has `hidden md:block`, so right-clicking a card on narrow/tiling desktop windows shows nothing at all. (On `>= 768px`, single-instance replacement and `Escape` dismissal work properly.)
+2. **Broken Cover Image (`ERR_BLOCKED_BY_ORB`) & Split-Brain Backend Hosts**: After failover to `manga-dl-3evr.onrender.com`, `/api/manga/image-proxy` URLs still target `manga-dl.onrender.com` with `api_key=mgdl-creator` in the query string, causing `net::ERR_BLOCKED_BY_ORB` on covers (e.g., `"Crush of a Lifetime"`).
+3. **Redundant Initial Requests on `/r`**: `GET /rest/v1/subscriptions` fires 3 identical times on load, alongside ~40+ `/api/sources/code/*` XHR + OPTIONS preflight calls.
+4. **Manga Detail "Read more" Synopsis Button Broken**: Clicking `Read more` on `/manga/absolute-sword-sense-as` leaves the synopsis truncated and the button label unchanged.
+5. **Manga Detail Accessibility & Layout Polish**:
+   - Chapter rows are plain `<div>`s without button/link semantics or keyboard focusability.
+   - Duplicate `Download All` buttons (hero stack + Chapters header).
+   - "Search chapters..." input has no clear (`X`) button once text is typed.
+   - On narrow viewports, hero stacks cover + stats + action buttons *above* the manga title, pushing the title below the fold.
+6. **Reader End-of-Chapter Banner Displays Raw Slug**: Shows `chapter-100-the-origin-of-the-blood-3` instead of the formatted chapter title.
+7. **Reader Comments Sheet Auth/Username Mismatch & Missing Dialog Role**: Reader `CHAPTER COMMENTS` blocks the signed-in user with `"Set a username in Settings to comment."`, while Manga Detail shows an active comment composer for the exact same user; Comments sheet also lacks `role="dialog"`.
+8. **`/browse` Misrouted to `/:username` Reader Profile 404**: Navigating to `/browse` renders `"Reader Not Found: @browse does not exist"` (caught by the `/:username` wildcard route).
+9. **`/sources` -> `Migrate` Tab Instructions Outdated**: Step 2 tells users to `"Tap the source badge near the title"`, but Manga Detail renders the source as non-interactive text under `DETAILS`.
+10. **`/history` Duplicate Rows & Formatting Typo**: `Absolute Sword Sense - First Chapter - 1h ago` appears twice back-to-back and `Ranger Reject - Chapter 55` appears twice (`1h ago` and `3h ago`); missing space before middle dot (`Chapter 179· p.20`).
+11. **`/help` Title & Outdated Glossary**: Uses generic landing `<title>` instead of `Help | manga-dl`, and Icon Glossary still references `Updates` instead of the actual nav items.
+12. **CRITICAL — `Settings.tsx` Double-Mounts `<Outlet />` on Every Settings Tab**: Both the mobile (`lg:hidden`) and desktop (`hidden lg:flex`) branches mount `<Outlet />` simultaneously. Every Settings page mounts 2x in the DOM, duplicates every input/button, fires every API call 2x (`/api/users/me`, `/api/users/me/stats`, `/api/comments/mine`, `/api/comments/display-name`), and races one-time OAuth `code` exchanges on `/settings/trackers`!
+13. **`/settings/profile` Shows `0 Chapters Read · 0 Library Manga` & Empty Persona Fields**: Even though `/zenmisan` shows `264 Chapters Read` and `/r` has 15 titles, `/settings/profile` displays `0 Chapters Read · 0 Library Manga`, leaves Display Name and Permanent Handle empty, and keeps 2 loading spinners active.
+14. **Settings Search Bar Clear Button & Dropdown**: Clear button (`X`) has no `aria-label`, is `17x17px`, and overflows past the `<input>` right edge; all 6 `/settings/*` routes also share the generic landing `<title>` instead of `Settings | manga-dl`.
+15. **Minor Copy/Data Glitches (`/stats` & `/profile`)**: `/stats` streak subtitle says `"download a chapter today"` (likely meant "read") and By Source includes a generic `"manga 2 (1%)"` bucket; `/zenmisan` milestone copy is missing a space before `(library)` (`Next: Multiverse Voyager(library)`).
+
 ---
 
 ## 3. Critical Security & Reliability Bugs Found

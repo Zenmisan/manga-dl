@@ -5,24 +5,53 @@ async function _fetchDoc(url) {
   return new DOMParser().parseFromString(data.html, 'text/html');
 }
 
+function _humanizeSlug(id) {
+  var slug = id.replace(/^\d+\//, '').replace(/[-_]+/g, ' ').trim();
+  return slug ? slug.replace(/\b\w/g, function(c) { return c.toUpperCase(); }) : id;
+}
+
 function _parseCards(doc) {
-  var results = [];
+  var byId = {};
+  var order = [];
   doc.querySelectorAll('.grid a[href*="/manga/"]').forEach(function(a) {
     var href = a.getAttribute('href') || '';
+    if (href.includes('/chapters/')) return;
     var id = href.split('/manga/')[1]?.replace(/\/$/, '') || '';
     if (!id) return;
-    var img = a.querySelector('img');
-    var titleEl = a.querySelector('.text-sm, p, .line-clamp-2');
-    results.push({
-      id: id,
-      title: titleEl ? titleEl.textContent.trim() : id,
-      cover_url: img ? (img.getAttribute('data-src') || img.getAttribute('src')) : null,
-      provider: 'mangapill',
-      url: _MP + href,
-      status: null,
-    });
+
+    var card = a.parentElement || a;
+    var img = a.querySelector('img') || card.querySelector('img');
+    var cover = img ? (img.getAttribute('data-src') || img.getAttribute('src')) : null;
+    if (cover && !cover.startsWith('http')) cover = _MP + cover;
+
+    var titleEl = a.querySelector('.font-black, .font-bold, .text-sm, p, .line-clamp-2') ||
+      card.querySelector('a[href*="/manga/"] .font-black, a[href*="/manga/"] .font-bold, a[href*="/manga/"] .line-clamp-2');
+    var rawTitle = titleEl ? titleEl.textContent.trim() : (!a.querySelector('img') ? a.textContent.trim() : '');
+
+    if (!byId[id]) {
+      byId[id] = {
+        id: id,
+        title: rawTitle || _humanizeSlug(id),
+        cover_url: cover || null,
+        provider: 'mangapill',
+        url: _MP + href,
+        status: null,
+        _hasExplicitTitle: Boolean(rawTitle),
+      };
+      order.push(id);
+    } else {
+      if (cover && !byId[id].cover_url) byId[id].cover_url = cover;
+      if (rawTitle && !byId[id]._hasExplicitTitle) {
+        byId[id].title = rawTitle;
+        byId[id]._hasExplicitTitle = true;
+      }
+    }
   });
-  return results;
+  return order.map(function(id) {
+    var item = byId[id];
+    delete item._hasExplicitTitle;
+    return item;
+  });
 }
 
 var extension = {

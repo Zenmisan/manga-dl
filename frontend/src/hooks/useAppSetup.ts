@@ -171,11 +171,29 @@ export function useAppLock() {
   return { locked, setLocked }
 }
 
+const PUBLIC_NO_SYNC_ROUTES = new Set([
+  '/',
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/terms',
+  '/download',
+  '/guide/import',
+  '/import-guide',
+])
+
 export function useBackgroundSync() {
-  const { syncWifiOnly, syncChargingOnly, setExtensionUpdateCount } = useAppStore()
+  const { setExtensionUpdateCount } = useAppStore()
   const navigate = useNavigate()
+  const location = useLocation()
+  const initializedRef = useRef(false)
 
   useEffect(() => {
+    // Do not eagerly fetch 52+ extension scripts or run cloud syncs on public marketing/auth pages
+    if (PUBLIC_NO_SYNC_ROUTES.has(location.pathname)) return
+    if (initializedRef.current) return
+    initializedRef.current = true
+
     ExtensionManager.getInstance().init().catch(() => {})
     runBackgroundAutoPrune()
     drainTrackerQueue().catch(() => {})
@@ -206,8 +224,9 @@ export function useBackgroundSync() {
         setExtensionUpdateCount(count)
       } catch { /* non-fatal */ }
     }
-    setTimeout(checkExtUpdates, 5000)
-  }, [])
+    const timer = setTimeout(checkExtUpdates, 5000)
+    return () => clearTimeout(timer)
+  }, [location.pathname, setExtensionUpdateCount])
 
   useEffect(() => {
     if (!('Capacitor' in window)) return
@@ -226,35 +245,6 @@ export function useBackgroundSync() {
       })
     }).catch(() => {})
   }, [navigate])
-
-  useEffect(() => {
-    if ('__TAURI_INTERNALS__' in window) return
-
-    const canSync = async (): Promise<boolean> => {
-      if (syncWifiOnly) {
-        try {
-          const { Network } = await import('@capacitor/network')
-          const status = await Network.getStatus()
-          if (status.connectionType !== 'wifi') return false
-        } catch {
-          const conn = (navigator as Navigator & { connection?: { type?: string } }).connection
-          if (conn && conn.type && conn.type !== 'wifi') return false
-        }
-      }
-      if (syncChargingOnly) {
-        try {
-          const bat = await (navigator as Navigator & { getBattery?: () => Promise<{ charging: boolean }> }).getBattery?.()
-          if (bat && !bat.charging) return false
-        } catch { /* non-fatal */ }
-      }
-      return true
-    }
-
-    const run = async () => { if (await canSync()) api.post('/manga/sync').catch(() => {}) }
-    const timeout = setTimeout(run, 1500)
-    const t = setInterval(run, 30 * 60 * 1000)
-    return () => { clearTimeout(timeout); clearInterval(t) }
-  }, [syncWifiOnly, syncChargingOnly])
 }
 
 export function useAndroidBackButton() {

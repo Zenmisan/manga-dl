@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, CheckCircle2, AlertCircle, Info, AlertTriangle } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -122,6 +122,20 @@ function ConfirmDialog({
   onClose: (result: boolean) => void
 }) {
   const opts = state?.options
+
+  useEffect(() => {
+    if (!state) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        onClose(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [state, onClose])
+
   return (
     <AnimatePresence>
       {state && opts && (
@@ -135,64 +149,76 @@ function ConfirmDialog({
             onClick={() => onClose(false)}
             style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', zIndex: 10000 }}
           />
-          <motion.div
-            key="confirm-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="confirm-title"
-            aria-describedby="confirm-body"
-            initial={{ opacity: 0, scale: 0.94, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 8 }}
-            transition={{ type: 'spring', damping: 30, stiffness: 340 }}
+          <div
             style={{
               position: 'fixed',
-              top: '50%', left: '50%',
-              transform: 'translate(-50%, -50%)',
+              inset: 0,
               zIndex: 10001,
-              width: 'min(calc(100vw - 32px), 360px)',
-              borderRadius: 24,
-              background: 'rgba(14,14,22,0.97)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              backdropFilter: 'blur(32px)',
-              WebkitBackdropFilter: 'blur(32px)',
-              boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
-              padding: '24px 24px 20px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+              pointerEvents: 'none',
             }}
           >
-            {opts.title && (
-              <p id="confirm-title" style={{ fontSize: 16, fontWeight: 800, color: 'var(--fg)', marginBottom: 8 }}>
-                {opts.title}
+            <motion.div
+              key="confirm-dialog"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="confirm-title"
+              aria-describedby="confirm-body"
+              initial={{ opacity: 0, scale: 0.94, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 8 }}
+              transition={{ type: 'spring', damping: 30, stiffness: 340 }}
+              style={{
+                pointerEvents: 'auto',
+                width: 'min(100%, 360px)',
+                borderRadius: 24,
+                background: 'var(--bg)',
+                border: '1px solid var(--border)',
+                backdropFilter: 'blur(32px)',
+                WebkitBackdropFilter: 'blur(32px)',
+                boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
+                padding: '24px 24px 20px',
+              }}
+            >
+              {opts.title && (
+                <p id="confirm-title" style={{ fontSize: 16, fontWeight: 800, color: 'var(--fg)', marginBottom: 8 }}>
+                  {opts.title}
+                </p>
+              )}
+              <p id="confirm-body" style={{ fontSize: 13.5, color: 'var(--muted1)', lineHeight: 1.55, marginBottom: 20 }}>
+                {opts.message}
               </p>
-            )}
-            <p id="confirm-body" style={{ fontSize: 13.5, color: 'var(--muted1)', lineHeight: 1.55, marginBottom: 20 }}>
-              {opts.message}
-            </p>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button
-                onClick={() => onClose(false)}
-                style={{
-                  padding: '9px 18px', borderRadius: 12, border: '1px solid var(--border)',
-                  background: 'var(--surface)', color: 'var(--fg)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
-                }}
-              >
-                {opts.cancelLabel ?? 'Cancel'}
-              </button>
-              <button
-                autoFocus
-                onClick={() => onClose(true)}
-                className={cn('focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-black')}
-                style={{
-                  padding: '9px 18px', borderRadius: 12, border: 'none', cursor: 'pointer',
-                  fontSize: 13, fontWeight: 800,
-                  background: opts.danger ? 'rgba(220,38,38,0.9)' : 'var(--accent)',
-                  color: '#fff',
-                }}
-              >
-                {opts.confirmLabel ?? 'Confirm'}
-              </button>
-            </div>
-          </motion.div>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  onClick={() => onClose(false)}
+                  style={{
+                    padding: '9px 18px', borderRadius: 12, border: '1px solid var(--border)',
+                    background: 'var(--surface)', color: 'var(--fg)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                  }}
+                >
+                  {opts.cancelLabel ?? 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => onClose(true)}
+                  className={cn('focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-black')}
+                  style={{
+                    padding: '9px 18px', borderRadius: 12, border: 'none', cursor: 'pointer',
+                    fontSize: 13, fontWeight: 800,
+                    background: opts.danger ? 'rgba(220,38,38,0.9)' : 'var(--accent)',
+                    color: '#fff',
+                  }}
+                >
+                  {opts.confirmLabel ?? 'Confirm'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
         </>
       )}
     </AnimatePresence>

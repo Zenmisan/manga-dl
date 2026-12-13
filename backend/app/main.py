@@ -16,6 +16,7 @@ from app.api import manga, downloads, settings as settings_router, library, sour
 from app.api import discovery as discovery_router_module
 from app.providers import list_providers
 from app.core.access import require_client
+from app.core.rate_limit import RateLimitAndSecurityMiddleware
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
@@ -96,6 +97,9 @@ _cors_origin_regex = (
     r"https://(www\.)?manga-dl\.me|"
     r"https://[a-zA-Z0-9-]+\.(web\.app|firebaseapp\.com))$"
 )
+
+# Register RateLimitAndSecurityMiddleware before CORSMiddleware so CORS headers still apply to 413/429 responses
+app.add_middleware(RateLimitAndSecurityMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

@@ -687,7 +687,7 @@ export default function SourcesPage() {
                     onKeyDown={e => e.key === 'Enter' && addCustomRepo()}
                     placeholder="https://your-repo.github.io/index.json"
                     aria-label="Custom repository URL"
-                    style={{ flex: 1, padding: '9px 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--surface)', fontSize: 12.5, color: 'var(--fg)', outline: 'none' }}
+                    style={{ flex: 1, minWidth: 0, width: '100%', padding: '9px 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--surface)', fontSize: 12.5, color: 'var(--fg)', outline: 'none' }}
                   />
                   <button
                     onClick={addCustomRepo}
@@ -717,7 +717,7 @@ export default function SourcesPage() {
             <p style={{ fontSize: 13, color: 'var(--muted2)', marginBottom: 24, lineHeight: 1.6 }}>Move manga from one source to another, keeping read progress and categories intact.</p>
             <div style={{ padding: '16px 18px', borderRadius: 16, border: '1px solid var(--border)', background: 'var(--surface)', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ fontSize: 10, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--muted3)' }}>How to migrate</div>
-              {['Open a manga from your Library', 'Tap the source badge near the title', 'Search for the same manga on another source', 'Confirm — progress is preserved'].map((step, i) => (
+              {['Open Settings -> Library -> Migrate Manga Source', 'Select the manga you want to move from your library', 'Search for the same title on a new source', 'Confirm migration — your reading progress is preserved'].map((step, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                   <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'rgba(220,38,38,0.12)', color: '#ef4444', fontSize: 10, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</span>
                   <p style={{ fontSize: 13, color: 'var(--muted1)' }}>{step}</p>

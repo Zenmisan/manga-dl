@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Moon, Sun, Smartphone, Check, Eye, EyeOff, Link2, Key, Bell, BellOff, Palette, Plug, Trash2, BellRing, ShieldCheck, FolderOpen, FolderCheck } from 'lucide-react'
 import { ThemedSpinner } from '../../components/common/ThemedLoader'
+import { useToast } from '../../components/common/Toast'
 import { motion } from 'framer-motion'
 import { useAppStore } from '../../lib/store'
 import type { AccentColor } from '../../lib/store'
@@ -57,6 +58,7 @@ const ACCENTS: { id: AccentColor; color: string }[] = [
 const ease = [0.16, 1, 0.3, 1] as const
 
 export default function GeneralSettings() {
+  const { show, confirm } = useToast()
   const {
     theme, setTheme, amoledBlack, setAmoledBlack, accent, setAccent,
     incognitoMode, setIncognitoMode, hapticFeedback, setHapticFeedback,
@@ -119,14 +121,21 @@ export default function GeneralSettings() {
   }
 
   const handleClearImageCache = async () => {
-    if (!window.confirm('Clear temporary image & reading cache? This frees up space used by cached pages without affecting your library or history.')) return
+    const ok = await confirm({
+      title: 'Clear Image Cache',
+      message: 'Clear temporary image & reading cache? This frees up space used by cached pages without affecting your library or history.',
+      confirmLabel: 'Clear Cache',
+      danger: true,
+    })
+    if (!ok) return
     setClearingCache(true)
     try {
       await clearImageAndReadingCaches()
       setCacheClearedSuccess(true)
+      show('Image & reading cache cleared.', 'success')
       setTimeout(() => setCacheClearedSuccess(false), 3000)
     } catch (err) {
-      alert('Failed to clear cache: ' + String(err))
+      show('Failed to clear cache: ' + String(err), 'error')
     } finally {
       setClearingCache(false)
     }
@@ -218,7 +227,7 @@ export default function GeneralSettings() {
   }, [isTauri])
 
   const handleEnableNotif = async () => {
-    if (!('Notification' in window)) { alert('Notifications not supported.'); return }
+    if (!('Notification' in window)) { show('Notifications not supported in this browser.', 'warning'); return }
     const perm = await Notification.requestPermission()
     setNotifPermission(perm)
     if (perm === 'granted') { localStorage.setItem('notifications-enabled', 'true'); setNotifEnabled(true) }
@@ -509,7 +518,7 @@ export default function GeneralSettings() {
                 try {
                   const { BiometricAuth } = await import('@aparajita/capacitor-biometric-auth')
                   const { isAvailable } = await BiometricAuth.checkBiometry()
-                  if (!isAvailable) { alert('No biometric authentication available.'); return }
+                  if (!isAvailable) { show('No biometric authentication available.', 'warning'); return }
                   await BiometricAuth.authenticate({ reason: 'Enable biometric app lock', cancelTitle: 'Cancel' })
                   setAppLockEnabled(true)
                 } catch { /* cancelled */ }

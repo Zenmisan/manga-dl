@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { User, SlidersHorizontal, BookOpen, LayoutGrid, Share2, Database, Search, X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { usePageTitle } from '../lib/usePageTitle'
 
 const TABS = [
   { id: 'profile',  label: 'Account & Profile', icon: User,              path: '/settings/profile' },
@@ -106,7 +107,7 @@ function SettingsSearchBar() {
   }, [])
 
   return (
-    <div ref={wrapRef} style={{ position: 'relative', marginBottom: 12 }}>
+    <div ref={wrapRef} style={{ position: 'relative', zIndex: 30, marginBottom: 12 }}>
       <div style={{
         display: 'flex', alignItems: 'center', gap: 8,
         padding: '8px 12px', borderRadius: 10,
@@ -124,15 +125,19 @@ function SettingsSearchBar() {
           onKeyDown={onKeyDown}
           placeholder="Search settings…"
           style={{
-            flex: 1, background: 'none', border: 'none', outline: 'none',
+            flex: 1, minWidth: 0, width: '100%', background: 'none', border: 'none', outline: 'none',
             fontSize: 13, color: 'var(--fg)',
           }}
           aria-label="Search settings"
           autoComplete="off"
         />
         {query && (
-          <button onClick={() => { setQuery(''); inputRef.current?.focus() }}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: 'var(--muted3)', display: 'flex' }}>
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => { setQuery(''); inputRef.current?.focus() }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: 'var(--muted3)', display: 'flex', flexShrink: 0 }}
+          >
             <X style={{ width: 13, height: 13 }} />
           </button>
         )}
@@ -145,7 +150,7 @@ function SettingsSearchBar() {
             transition={{ duration: 0.12 }}
             style={{
               position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, zIndex: 100,
-              background: '#121215', border: '1px solid var(--border)', borderRadius: 12,
+              background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 12,
               overflow: 'hidden', boxShadow: '0 12px 32px rgba(0,0,0,0.6)',
               backdropFilter: 'blur(20px)',
             }}
@@ -153,6 +158,7 @@ function SettingsSearchBar() {
             {results.map((item, i) => (
               <button
                 key={item.label}
+                type="button"
                 onMouseDown={() => go(item.path)}
                 onMouseEnter={() => setSelected(i)}
                 style={{
@@ -165,7 +171,7 @@ function SettingsSearchBar() {
                 }}
               >
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#ffffff' }}>{item.label}</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--fg)' }}>{item.label}</div>
                   <div style={{ fontSize: 11, color: 'var(--muted2)', marginTop: 1 }}>{item.section}</div>
                 </div>
               </button>
@@ -178,14 +184,15 @@ function SettingsSearchBar() {
 }
 
 export default function SettingsLayout() {
+  usePageTitle('Settings')
   const location = useLocation()
   const isActive = (id: string, path: string) =>
     location.pathname === path || (location.pathname === '/settings' && id === 'profile')
 
   return (
-    <div className="min-h-full flex flex-col" style={{ background: 'var(--bg)' }}>
+    <div className="min-h-full lg:min-h-screen flex flex-col lg:flex-row" style={{ background: 'var(--bg)' }}>
 
-      {/* ── Mobile / Tablet ── */}
+      {/* ── Mobile / Tablet Header & Pill Tabs ── */}
       <div className="lg:hidden">
         <div style={{ padding: '28px 20px 0' }}>
           <h1 style={{ fontFamily: "'Anton', sans-serif", fontSize: 'clamp(2.5rem,10vw,3.5rem)', fontWeight: 400, textTransform: 'uppercase', letterSpacing: '0.03em', color: 'var(--fg)', lineHeight: 1, marginBottom: 16 }}>
@@ -206,44 +213,40 @@ export default function SettingsLayout() {
             </NavLink>
           ))}
         </div>
-        <main style={{ padding: '20px 16px 80px' }}>
-          <Outlet />
-        </main>
       </div>
 
-      {/* ── Desktop: 2-col ── */}
-      <div className="hidden lg:flex flex-1" style={{ minHeight: '100vh' }}>
-        <nav style={{ width: 240, flexShrink: 0, borderRight: '1px solid var(--border)', padding: '32px 0', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ padding: '0 20px 16px', fontFamily: "'Anton', sans-serif", fontSize: 24, fontWeight: 400, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--fg)' }}>
-            Settings
-          </div>
-          <div style={{ padding: '0 16px 16px' }}>
-            <SettingsSearchBar />
-          </div>
-          {TABS.map(t => {
-            const active = isActive(t.id, t.path)
-            return (
-              <NavLink
-                key={t.id} to={t.path}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 12, padding: '11px 20px',
-                  textDecoration: 'none', fontSize: 13.5, fontWeight: active ? 700 : 500,
-                  color: active ? 'var(--accent)' : 'var(--muted2)',
-                  borderLeft: `3px solid ${active ? 'var(--accent)' : 'transparent'}`,
-                  transition: 'color 0.15s, border-color 0.15s', background: active ? 'rgba(220,38,38,0.06)' : 'transparent',
-                }}
-              >
-                <t.icon style={{ width: 16, height: 16, flexShrink: 0 }} />
-                {t.label}
-              </NavLink>
-            )
-          })}
-        </nav>
+      {/* ── Desktop Sidebar Nav ── */}
+      <nav className="hidden lg:flex flex-col shrink-0" style={{ width: 240, borderRight: '1px solid var(--border)', padding: '32px 0' }}>
+        <div style={{ padding: '0 20px 16px', fontFamily: "'Anton', sans-serif", fontSize: 24, fontWeight: 400, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--fg)' }}>
+          Settings
+        </div>
+        <div style={{ padding: '0 16px 16px' }}>
+          <SettingsSearchBar />
+        </div>
+        {TABS.map(t => {
+          const active = isActive(t.id, t.path)
+          return (
+            <NavLink
+              key={t.id} to={t.path}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 12, padding: '11px 20px',
+                textDecoration: 'none', fontSize: 13.5, fontWeight: active ? 700 : 500,
+                color: active ? 'var(--accent)' : 'var(--muted2)',
+                borderLeft: `3px solid ${active ? 'var(--accent)' : 'transparent'}`,
+                transition: 'color 0.15s, border-color 0.15s', background: active ? 'rgba(220,38,38,0.06)' : 'transparent',
+              }}
+            >
+              <t.icon style={{ width: 16, height: 16, flexShrink: 0 }} />
+              {t.label}
+            </NavLink>
+          )
+        })}
+      </nav>
 
-        <main style={{ flex: 1, padding: '32px 28px 80px', maxWidth: 880, overflowY: 'auto' }}>
-          <Outlet />
-        </main>
-      </div>
+      {/* ── Single Mounted Settings Outlet (prevents double-mount & duplicate API calls) ── */}
+      <main className="flex-1 min-w-0 px-4 pt-5 pb-20 lg:px-7 lg:pt-8 lg:pb-20 lg:max-w-[880px] lg:overflow-y-auto">
+        <Outlet />
+      </main>
     </div>
   )
 }

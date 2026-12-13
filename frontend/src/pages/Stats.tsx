@@ -226,7 +226,7 @@ export default function StatsPage() {
           </div>
           <div>
             <div style={{ fontSize: 18, fontWeight: 900, color: 'rgb(251,146,60)' }}>{stats.streak_days} day streak</div>
-            <p style={{ fontSize: 12, color: 'var(--muted3)', marginTop: 2 }}>Keep it going — download a chapter today</p>
+            <p style={{ fontSize: 12, color: 'var(--muted3)', marginTop: 2 }}>Keep it going — read a chapter today</p>
           </div>
         </motion.div>
       )}

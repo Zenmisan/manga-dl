@@ -13,7 +13,10 @@ async function _fetchHtml(url) {
 function _mkParseItems(doc) {
   var results = [];
   var seen = {};
-  doc.querySelectorAll('#book_list .item, .manga_list-sbs .item, .item').forEach(function(item) {
+  // Scope strictly to the main book list so sidebar/hot-update widgets are never scraped as search results
+  var nodes = doc.querySelectorAll('#book_list .item');
+  if (!nodes.length) nodes = doc.querySelectorAll('.manga_list-sbs .item');
+  nodes.forEach(function(item) {
     var a = item.querySelector('h3.title a, .text h3 a, .title a, .text .title a, .info .title a, h3 a');
     var href = '';
     var rawTitle = '';

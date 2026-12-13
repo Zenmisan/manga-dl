@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Database, RefreshCw, CheckCircle2, DownloadCloud, UploadCloud, BookOpen, Cloud, Save, User, LogOut, UserPlus, Wifi, Server, HardDrive, Trash2 } from 'lucide-react'
 import { ThemedSpinner } from '../../components/common/ThemedLoader'
+import { useToast } from '../../components/common/Toast'
 import { motion } from 'framer-motion'
 import type { User as SupabaseUser } from '@supabase/supabase-js'
 import { useQueryClient } from '@tanstack/react-query'
@@ -42,6 +43,7 @@ const ease = [0.16, 1, 0.3, 1] as const
 export default function SystemSettings() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { show, confirm } = useToast()
   const { syncWifiOnly, setSyncWifiOnly } = useAppStore()
   const [supabaseUser, setSupabaseUser] = useState<SupabaseUser | null>(null)
   const [syncing, setSyncing] = useState(false)
@@ -79,7 +81,13 @@ export default function SystemSettings() {
   }, [refreshStorage])
 
   const handleClearCache = async () => {
-    if (!window.confirm('Clear temporary reading and image cache? Your offline archives and reading progress will remain intact.')) return
+    const ok = await confirm({
+      title: 'Clear Cache',
+      message: 'Clear temporary reading and image cache? Your offline archives and reading progress will remain intact.',
+      confirmLabel: 'Clear Cache',
+      danger: true,
+    })
+    if (!ok) return
     setClearingCache(true)
     setStorageNotice(null)
     try {
@@ -88,14 +96,20 @@ export default function SystemSettings() {
       setStorageNotice('Image and reading cache successfully cleared.')
       setTimeout(() => setStorageNotice(null), 4000)
     } catch (e) {
-      alert('Failed to clear cache: ' + String(e))
+      show('Failed to clear cache: ' + String(e), 'error')
     } finally {
       setClearingCache(false)
     }
   }
 
   const handleClearUploads = async () => {
-    if (!window.confirm(`Delete all ${storageInfo?.localArchivesCount || 0} local uploaded archives from browser storage? This cannot be undone.`)) return
+    const ok = await confirm({
+      title: 'Delete Local Uploads',
+      message: `Delete all ${storageInfo?.localArchivesCount || 0} local uploaded archives from browser storage? This cannot be undone.`,
+      confirmLabel: 'Delete Uploads',
+      danger: true,
+    })
+    if (!ok) return
     setClearingUploads(true)
     setStorageNotice(null)
     try {
@@ -105,14 +119,20 @@ export default function SystemSettings() {
       setStorageNotice('All local uploaded archives removed from browser storage.')
       setTimeout(() => setStorageNotice(null), 4000)
     } catch (e) {
-      alert('Failed to delete uploads: ' + String(e))
+      show('Failed to delete uploads: ' + String(e), 'error')
     } finally {
       setClearingUploads(false)
     }
   }
 
   const handlePurgeAll = async () => {
-    if (!window.confirm('Purge all offline data, image caches, and uploaded archives? This will free up all browser storage used by manga-dl.')) return
+    const ok = await confirm({
+      title: 'Purge Offline Data',
+      message: 'Purge all offline data, image caches, and uploaded archives? This will free up all browser storage used by manga-dl.',
+      confirmLabel: 'Purge All',
+      danger: true,
+    })
+    if (!ok) return
     setPurgingAll(true)
     setStorageNotice(null)
     try {
@@ -122,7 +142,7 @@ export default function SystemSettings() {
       setStorageNotice('All offline data and caches purged.')
       setTimeout(() => setStorageNotice(null), 4000)
     } catch (e) {
-      alert('Failed to purge data: ' + String(e))
+      show('Failed to purge data: ' + String(e), 'error')
     } finally {
       setPurgingAll(false)
     }
@@ -303,7 +323,7 @@ export default function SystemSettings() {
       URL.revokeObjectURL(url)
     } catch (err) {
       console.error(err)
-      alert('Export failed.')
+      show('Export failed.', 'error')
     }
   }
 
@@ -572,9 +592,9 @@ export default function SystemSettings() {
       const catCount = data.imported_categories_count ?? (data.categories?.length ?? 0)
       const chCount = data.imported_chapters_count ?? 0
 
-      alert(`Successfully imported ${mangaCount} manga, ${catCount} categories, and ${chCount} read chapters from Tachiyomi backup.\n\nYour library has been updated.`)
+      show(`Imported ${mangaCount} manga, ${catCount} categories, and ${chCount} read chapters from Tachiyomi backup.`, 'success', 6000)
     } catch (err: any) {
-      alert(`Tachiyomi import failed: ${err?.message || 'Invalid backup file or network error.'}`)
+      show(`Tachiyomi import failed: ${err?.message || 'Invalid backup file or network error.'}`, 'error', 6000)
     } finally {
       setTachiyomiLoading(false)
     }
@@ -721,11 +741,11 @@ export default function SystemSettings() {
         queryClient.invalidateQueries({ queryKey: QK.library })
         queryClient.invalidateQueries({ queryKey: QK.history })
 
-        alert(`Successfully imported Manga-DL backup:\n${restored.join(', ') || 'Settings restored.'}\n\nReloading to apply...`)
+        show(`Imported Manga-DL backup (${restored.join(', ') || 'Settings restored'}). Reloading...`, 'success', 4000)
         setTimeout(() => window.location.reload(), 1200)
       } catch (err: any) {
         console.error(err)
-        alert(`Import failed: ${err?.message || 'Invalid backup file.'}`)
+        show(`Import failed: ${err?.message || 'Invalid backup file.'}`, 'error', 6000)
       }
     }
     input.click()
@@ -756,7 +776,7 @@ export default function SystemSettings() {
     } catch (err: unknown) {
       const msg = (err as { message?: string })?.message || 'Storage error'
       console.error('Cloud backup error:', err)
-      alert(`Cloud backup failed: ${msg}`)
+      show(`Cloud backup failed: ${msg}`, 'error', 6000)
     } finally { setCloudBackupLoading(false) }
   }
 
@@ -765,7 +785,7 @@ export default function SystemSettings() {
     try {
       const { data: files, error } = await supabase.storage.from('manga-backups').list(`backups/${supabaseUser.id}`, { sortBy: { column: 'created_at', order: 'desc' } })
       if (error) throw error
-      if (!files?.length) { alert('No cloud backups found.'); return }
+      if (!files?.length) { show('No cloud backups found.', 'info'); return }
       const latest = files[0]
       const { data: fileData, error: dlError } = await supabase.storage.from('manga-backups').download(`backups/${supabaseUser.id}/${latest.name}`)
       if (dlError) throw dlError
@@ -776,27 +796,27 @@ export default function SystemSettings() {
       if (s.mangaCategories) localStorage.setItem('manga-dl-manga-categories', s.mangaCategories)
       if (s.readTracking) localStorage.setItem('manga-dl-read', s.readTracking)
       if (s.bookmarks) localStorage.setItem('manga-dl-bookmarks', s.bookmarks)
-      alert(`Restored from cloud backup: ${latest.name}\nReload to apply.`)
+      show(`Restored from cloud backup: ${latest.name}. Reload to apply.`, 'success', 6000)
     } catch (err: unknown) {
       const msg = (err as { message?: string })?.message || 'Restore error'
       console.error('Cloud restore error:', err)
-      alert(`Restore failed: ${msg}`)
+      show(`Restore failed: ${msg}`, 'error', 6000)
     }
   }
 
   const handleKomgaSave = async () => {
     if (!komgaUrl.trim()) return
     setKomgaSaving(true)
-    try { await api.post('/sources/configure/komga', { base_url: komgaUrl.trim(), username: komgaUser, password: komgaPass }); localStorage.setItem('komga-url', komgaUrl.trim()); localStorage.setItem('komga-username', komgaUser); setKomgaPass(''); alert('Komga connected!') }
-    catch { alert('Failed to connect to Komga.') }
+    try { await api.post('/sources/configure/komga', { base_url: komgaUrl.trim(), username: komgaUser, password: komgaPass }); localStorage.setItem('komga-url', komgaUrl.trim()); localStorage.setItem('komga-username', komgaUser); setKomgaPass(''); show('Komga connected.', 'success') }
+    catch { show('Failed to connect to Komga.', 'error') }
     setKomgaSaving(false)
   }
 
   const handleSuwayomiSave = async () => {
     if (!suwayomiUrl.trim()) return
     setSuwayomiSaving(true)
-    try { await api.post('/sources/configure/suwayomi', { base_url: suwayomiUrl.trim() }); localStorage.setItem('suwayomi-url', suwayomiUrl.trim()); alert('Suwayomi connected!') }
-    catch { alert('Failed to connect to Suwayomi.') }
+    try { await api.post('/sources/configure/suwayomi', { base_url: suwayomiUrl.trim() }); localStorage.setItem('suwayomi-url', suwayomiUrl.trim()); show('Suwayomi connected.', 'success') }
+    catch { show('Failed to connect to Suwayomi.', 'error') }
     setSuwayomiSaving(false)
   }
 
