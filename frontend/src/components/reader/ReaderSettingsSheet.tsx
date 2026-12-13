@@ -1,6 +1,8 @@
-import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useRef } from 'react'
+import { motion, AnimatePresence, useDragControls, type PanInfo } from 'framer-motion'
 import { X, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { acquireScrollLock } from '../../lib/scrollLock'
 
 interface ReaderFilters {
   brightness: number
@@ -93,6 +95,37 @@ export function ReaderSettingsSheet({
   zoomLevel, setZoomLevel,
   dualPageSpread, setDualPageSpread,
 }: Props) {
+  const dragControls = useDragControls()
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const touchStartYRef = useRef<number | null>(null)
+  const canSwipeCloseRef = useRef(false)
+
+  // Lock background manga scroll while Reader Settings sheet is open
+  useEffect(() => {
+    if (!open) return
+    return acquireScrollLock()
+  }, [open])
+
+  // Close on Escape without propagating to Reader exit handler
+  useEffect(() => {
+    if (!open) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [open, onClose])
+
+  const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (info.offset.y > 90 || info.velocity.y > 450) {
+      onClose()
+    }
+  }
+
   return (
     <AnimatePresence>
       {open && (
@@ -103,8 +136,10 @@ export function ReaderSettingsSheet({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[55] bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 z-[55] bg-black/50 backdrop-blur-sm touch-none"
             onClick={onClose}
+            onWheel={e => { e.preventDefault(); e.stopPropagation() }}
+            onTouchMove={e => e.stopPropagation()}
             onKeyDown={e => e.stopPropagation()}
             aria-hidden="true"
           />
@@ -115,46 +150,94 @@ export function ReaderSettingsSheet({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 32, stiffness: 320 }}
-            className="fixed bottom-0 left-0 right-0 z-[60] overflow-y-auto"
+            drag="y"
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0 }}
+            dragElastic={{ top: 0, bottom: 0.45 }}
+            onDragEnd={handleDragEnd}
+            className="fixed bottom-0 left-0 right-0 z-[60] flex flex-col overflow-hidden"
             style={{
               borderRadius: '32px 32px 0 0',
               background: 'rgba(8,8,8,0.95)',
               backdropFilter: 'blur(24px)',
               WebkitBackdropFilter: 'blur(24px)',
               borderTop: '1px solid rgba(255,255,255,0.09)',
-              padding: '16px 24px',
-              paddingBottom: 'calc(24px + env(safe-area-inset-bottom))',
               maxHeight: '85dvh',
               isolation: 'isolate',
-              transform: 'translateZ(0)',
             }}
             role="dialog"
             aria-label="Reader settings"
             aria-modal="true"
             onClick={e => e.stopPropagation()}
+            onWheel={e => e.stopPropagation()}
             onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}
           >
-            {/* Drag handle */}
-            <div className="flex justify-center mb-5" aria-hidden="true">
-              <div className="w-12 h-1.5 rounded-full bg-white/20" />
+            {/* Drag handle + sticky header (swipe/drag down here to close) */}
+            <div
+              className="shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+              style={{ padding: '14px 24px 12px' }}
+              onPointerDown={e => {
+                if ((e.target as HTMLElement).closest('button')) return
+                dragControls.start(e)
+              }}
+            >
+              <div className="flex justify-center mb-4" aria-hidden="true">
+                <div className="w-12 h-1.5 rounded-full bg-white/25" />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-black uppercase tracking-widest text-white/80">
+                  Reader Settings
+                </h2>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close settings"
+                  className={cn(
+                    "p-2 rounded-xl text-white/40 hover:text-white hover:bg-white/10 transition-all cursor-pointer",
+                    FOCUS_RING
+                  )}
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
-            {/* Header */}
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-sm font-black uppercase tracking-widest text-white/80">
-                Reader Settings
-              </h2>
-              <button
-                onClick={onClose}
-                aria-label="Close settings"
-                className={cn(
-                  "p-2 rounded-xl text-white/40 hover:text-white hover:bg-white/10 transition-all",
-                  FOCUS_RING
-                )}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+            {/* Scrollable settings content (scroll contained, swipe down at top to close) */}
+            <div
+              ref={bodyRef}
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+              style={{
+                padding: '12px 24px',
+                paddingBottom: 'calc(24px + env(safe-area-inset-bottom))',
+              }}
+              onWheel={e => e.stopPropagation()}
+              onTouchStart={e => {
+                const target = e.target as HTMLElement
+                if (target.closest('input[type="range"]')) {
+                  canSwipeCloseRef.current = false
+                  return
+                }
+                touchStartYRef.current = e.touches[0]?.clientY ?? null
+                canSwipeCloseRef.current = (bodyRef.current?.scrollTop ?? 0) <= 0
+              }}
+              onTouchMove={e => {
+                e.stopPropagation()
+                if (!canSwipeCloseRef.current || touchStartYRef.current === null) return
+                const currentY = e.touches[0]?.clientY ?? touchStartYRef.current
+                const deltaY = currentY - touchStartYRef.current
+                if (deltaY > 85 && (bodyRef.current?.scrollTop ?? 0) <= 0) {
+                  canSwipeCloseRef.current = false
+                  touchStartYRef.current = null
+                  onClose()
+                }
+              }}
+              onTouchEnd={() => {
+                touchStartYRef.current = null
+                canSwipeCloseRef.current = false
+              }}
+            >
 
             {/* Reading Mode */}
             <div className="mb-6">
@@ -411,6 +494,7 @@ export function ReaderSettingsSheet({
                   </div>
                 )}
               </div>
+            </div>
             </div>
           </motion.div>
         </>

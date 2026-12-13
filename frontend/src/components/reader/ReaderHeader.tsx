@@ -6,6 +6,7 @@ import {
   Maximize2, Minimize2, AlignJustify, MessageCircle,
 } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { acquireScrollLock } from '../../lib/scrollLock'
 
 interface ChapterItem { id: string; number?: number; title?: string }
 
@@ -71,15 +72,22 @@ export function ReaderHeader({
       if (layoutRef.current && !layoutRef.current.contains(e.target as Node)) setShowLayoutDrop(false)
     }
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowLayoutDrop(false)
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        setShowLayoutDrop(false)
+      }
     }
-    const handleScroll = () => setShowLayoutDrop(false)
+    const handleScroll = (e: Event) => {
+      if (layoutRef.current && layoutRef.current.contains(e.target as Node)) return
+      setShowLayoutDrop(false)
+    }
     document.addEventListener('mousedown', close)
-    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keydown', handleKeyDown, true)
     window.addEventListener('scroll', handleScroll, true)
     return () => {
       document.removeEventListener('mousedown', close)
-      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keydown', handleKeyDown, true)
       window.removeEventListener('scroll', handleScroll, true)
     }
   }, [showLayoutDrop])
@@ -93,19 +101,29 @@ export function ReaderHeader({
 
   useEffect(() => {
     if (!showChapterDrop) return
+    const releaseScrollLock = acquireScrollLock()
     const close = (e: MouseEvent) => {
       if (dropRef.current && !dropRef.current.contains(e.target as Node)) setShowChapterDrop(false)
     }
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowChapterDrop(false)
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        setShowChapterDrop(false)
+      }
     }
-    const handleScroll = () => setShowChapterDrop(false)
+    const handleScroll = (e: Event) => {
+      // Ignore scrolling inside the chapter dropdown list itself
+      if (dropRef.current && dropRef.current.contains(e.target as Node)) return
+      setShowChapterDrop(false)
+    }
     document.addEventListener('mousedown', close)
-    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keydown', handleKeyDown, true)
     window.addEventListener('scroll', handleScroll, true)
     return () => {
+      releaseScrollLock()
       document.removeEventListener('mousedown', close)
-      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keydown', handleKeyDown, true)
       window.removeEventListener('scroll', handleScroll, true)
     }
   }, [showChapterDrop])
@@ -205,7 +223,9 @@ export function ReaderHeader({
               {showChapterDrop && (
                 <div
                   ref={chapterDropdownRef}
-                  className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-72 max-h-64 overflow-y-auto z-[60] no-scrollbar"
+                  className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-72 max-h-64 overflow-y-auto overscroll-contain z-[60] no-scrollbar"
+                  onWheel={e => e.stopPropagation()}
+                  onTouchMove={e => e.stopPropagation()}
                   style={{
                     background: 'rgba(8,8,8,0.97)',
                     border: '1px solid rgba(255,255,255,0.10)',
@@ -215,6 +235,7 @@ export function ReaderHeader({
                     boxShadow: '0 8px 32px rgba(0,0,0,0.7)',
                     isolation: 'isolate',
                     transform: 'translateZ(0)',
+                    overscrollBehavior: 'contain',
                   }}
                 >
                   {chapters.map(ch => {
