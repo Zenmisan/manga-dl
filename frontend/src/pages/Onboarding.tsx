@@ -6,6 +6,8 @@ import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Book, Server, Key, ChevronRight, Check, Download, Loader2, AtSign, AlertTriangle, Dices } from 'lucide-react'
 import api, { resolveBaseURL } from '../lib/api'
+import { supabase } from '../lib/supabase'
+import { generateMangaUsername, isValidUsername } from '../lib/usernameGenerator'
 
 const STEPS = ['welcome', 'backend', 'username', 'done'] as const
 type Step = typeof STEPS[number]
@@ -28,7 +30,7 @@ const BTN_BASE = 'focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:
 export default function OnboardingPage() {
   const navigate = useNavigate()
   const [step, setStep] = useState<Step>('welcome')
-  const [apiKey, setApiKey] = useState(localStorage.getItem('manga-api-key') || 'mgdl-creator')
+  const [apiKey, setApiKey] = useState(localStorage.getItem('manga-api-key') || '')
   const [backendUrl, setBackendUrl] = useState(localStorage.getItem('manga-backend-url') || '')
   const [testingConnection, setTestingConnection] = useState(false)
   const [connectionError, setConnectionError] = useState<string | null>(null)
@@ -36,62 +38,26 @@ export default function OnboardingPage() {
   const [usernameLoading, setUsernameLoading] = useState(false)
   const [usernameError, setUsernameError] = useState<string | null>(null)
 
-
-  const [generatingUsername, setGeneratingUsername] = useState(false)
-
-  const generateUsername = async () => {
-    setGeneratingUsername(true)
+  const generateUsername = () => {
     setUsernameError(null)
-    try {
-      const seed = Math.floor(Math.random() * 100000)
-      const themes = ['samurai', 'shinobi', 'mecha', 'isekai', 'shonen', 'yokai', 'oni', 'ronin', 'kunoichi', 'shogun']
-      const theme = themes[Math.floor(Math.random() * themes.length)]
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${import.meta.env.VITE_GROQ_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'groq/compound-mini',
-          messages: [{
-            role: 'user',
-            content: `Seed: ${seed}. Theme: ${theme}. Output ONLY one unique manga/anime username. Lowercase letters, numbers, underscores only. 5–20 characters. No explanation, no quotes.`,
-          }],
-          max_tokens: 20,
-          temperature: 1.2,
-        }),
-      })
-      if (!res.ok) throw new Error(`${res.status}`)
-      const data = await res.json()
-      const raw = (data.choices?.[0]?.message?.content ?? '').trim()
-      const match = raw.match(/[a-z][a-z0-9_]{2,23}/i)
-      const cleaned = match
-        ? match[0].toLowerCase().slice(0, 24)
-        : raw.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)
-      if (cleaned.length >= 3) {
-        setUsername(cleaned)
-      } else {
-        setUsernameError('Could not generate a username. Try again.')
-      }
-    } catch {
-      setUsernameError('Generation failed. Check your connection.')
-    } finally {
-      setGeneratingUsername(false)
-    }
+    setUsername(generateMangaUsername(username))
   }
 
   const handleConnect = async () => {
     setTestingConnection(true)
     setConnectionError(null)
-    localStorage.setItem('manga-api-key', apiKey || 'mgdl-creator')
+    const trimmedKey = apiKey.trim()
+    if (trimmedKey) localStorage.setItem('manga-api-key', trimmedKey)
+    else localStorage.removeItem('manga-api-key')
     if (backendUrl.trim()) localStorage.setItem('manga-backend-url', backendUrl.trim())
     else localStorage.removeItem('manga-backend-url')
     api.defaults.baseURL = resolveBaseURL()
     try {
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), 10000)
-      const res = await fetch(`${resolveBaseURL()}/sources/builtins`, { signal: controller.signal, headers: { 'X-API-Key': apiKey || 'mgdl-creator' } })
+      const headers: Record<string, string> = {}
+      if (trimmedKey) headers['X-API-Key'] = trimmedKey
+      const res = await fetch(`${resolveBaseURL()}/sources/builtins`, { signal: controller.signal, headers })
       clearTimeout(timeout)
       if (res.ok) setStep('username')
       else if (res.status === 403) setConnectionError('API key rejected (403). Check your key. Settings saved.')
@@ -107,20 +73,47 @@ export default function OnboardingPage() {
   const handleUsernameSubmit = async () => {
     const trimmed = username.trim().toLowerCase()
     if (!trimmed) { setStep('done'); return }
-    if (!/^[a-z0-9_]{3,24}$/.test(trimmed)) {
-      setUsernameError('3–24 chars, letters/numbers/underscores only.')
+    if (!isValidUsername(trimmed)) {
+      setUsernameError('3-24 chars, letters/numbers/underscores only.')
       return
     }
     setUsernameLoading(true)
     setUsernameError(null)
     try {
+      let hasSession = false
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        hasSession = Boolean(session?.access_token)
+      } catch {
+        hasSession = false
+      }
+
+      if (!hasSession) {
+        localStorage.setItem('manga-username', trimmed)
+        setStep('done')
+        return
+      }
+
       await api.post('/users/profile/setup', { username: trimmed })
       localStorage.setItem('manga-username', trimmed)
       setStep('done')
     } catch (err: unknown) {
       const resp = (err as { response?: { status?: number; data?: { detail?: string } } })?.response
       const msg = resp?.data?.detail
-      if (resp?.status === 500 || msg === 'Internal server error') {
+      if (resp?.status === 409 && msg && msg.toLowerCase().includes('already set up')) {
+        try {
+          const me = await api.get('/users/me')
+          if (me.data?.username) localStorage.setItem('manga-username', me.data.username)
+        } catch {
+          // Ignore lookup error and continue
+        }
+        setStep('done')
+      } else if (resp?.status === 409) {
+        setUsernameError('That username is already taken. Try another or hit the dice icon.')
+      } else if (resp?.status === 401) {
+        localStorage.setItem('manga-username', trimmed)
+        setStep('done')
+      } else if (resp?.status === 500 || msg === 'Internal server error') {
         localStorage.setItem('manga-username', trimmed)
         setUsernameError('Server database error. Your username was saved locally, you can proceed or retry.')
       } else {
@@ -201,16 +194,16 @@ export default function OnboardingPage() {
             <p style={{ fontSize: 10, fontWeight: 900, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--accent)', marginBottom: 8 }}>Step 2</p>
             <h2 style={{ fontSize: 'clamp(20px,4vw,26px)', fontWeight: 800, color: 'var(--fg)', marginBottom: 8, overflowWrap: 'anywhere', minWidth: 0 }}>Connect to backend</h2>
             <p style={{ fontSize: 13, color: 'var(--muted2)', marginBottom: 28, lineHeight: 1.6 }}>
-              The app needs an API key to talk to the server. The default key works for the hosted version.
+              Leave both fields empty to use the hosted cloud backend, or enter your own self-hosted server details.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--muted3)', marginBottom: 8 }}>
-                  <Key style={{ width: 12, height: 12 }} /> API Key
+                  <Key style={{ width: 12, height: 12 }} /> API Key <span style={{ color: 'var(--muted3)', fontWeight: 400, textTransform: 'none' }}>(optional)</span>
                 </label>
-                <input type="text" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="mgdl-creator" style={INPUT_STYLE} />
-                <p style={{ marginTop: 6, fontSize: 11, color: 'var(--muted3)' }}>Default: <span style={{ fontFamily: 'monospace', color: 'var(--muted2)' }}>mgdl-creator</span></p>
+                <input type="text" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="Leave empty for hosted backend" style={INPUT_STYLE} />
+                <p style={{ marginTop: 6, fontSize: 11, color: 'var(--muted3)' }}>Only needed if your self-hosted backend requires an API key</p>
               </div>
               <div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--muted3)', marginBottom: 8 }}>
@@ -272,16 +265,15 @@ export default function OnboardingPage() {
                 <button
                   type="button"
                   onClick={generateUsername}
-                  disabled={generatingUsername || usernameLoading}
+                  disabled={usernameLoading}
                   title="Generate a random username"
+                  aria-label="Generate a random username"
                   className={BTN_BASE}
                   style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted2)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 4, borderRadius: 8 }}
                   onMouseEnter={e => (e.currentTarget.style.color = 'var(--accent)')}
                   onMouseLeave={e => (e.currentTarget.style.color = 'var(--muted2)')}
                 >
-                  {generatingUsername
-                    ? <Loader2 style={{ width: 18, height: 18 }} className="animate-spin" />
-                    : <Dices style={{ width: 18, height: 18 }} />}
+                  <Dices style={{ width: 18, height: 18 }} />
                 </button>
               </div>
               <p style={{ marginTop: 6, fontSize: 11, color: 'var(--muted3)' }}>3-24 characters. Letters, numbers, underscores only. Hit the dice icon to generate one.</p>
@@ -297,7 +289,7 @@ export default function OnboardingPage() {
               <button onClick={() => setStep('backend')} disabled={usernameLoading} className={`btn-secondary ${BTN_BASE}`} style={{ flex: 1 }}>Back</button>
               <button
                 onClick={handleUsernameSubmit}
-                disabled={usernameLoading || generatingUsername || username.trim().length < 3}
+                disabled={usernameLoading || username.trim().length < 3}
                 className={`btn-primary ${BTN_BASE}`}
                 style={{ flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
               >

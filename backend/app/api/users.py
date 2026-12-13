@@ -177,8 +177,10 @@ async def setup_profile(
             raise HTTPException(status_code=409, detail="Username already taken.")
 
         # Check if current user already set up a profile
-        existing = (await db.execute(select(UserProfile.user_id).where(UserProfile.user_id == user_id))).scalar_one_or_none()
-        if existing:
+        existing_username = (await db.execute(select(UserProfile.username).where(UserProfile.user_id == user_id))).scalar_one_or_none()
+        if existing_username:
+            if existing_username == username:
+                return {"username": username}
             raise HTTPException(status_code=409, detail="Profile already set up. Username cannot be changed.")
     except HTTPException:
         raise
@@ -189,8 +191,10 @@ async def setup_profile(
         res = (await db.execute(text("SELECT user_id FROM profiles WHERE username = :un"), {"un": username})).scalar_one_or_none()
         if res and res != user_id:
             raise HTTPException(status_code=409, detail="Username already taken.")
-        res_existing = (await db.execute(text("SELECT user_id FROM profiles WHERE user_id = :u"), {"u": user_id})).scalar_one_or_none()
+        res_existing = (await db.execute(text("SELECT username FROM profiles WHERE user_id = :u"), {"u": user_id})).scalar_one_or_none()
         if res_existing:
+            if res_existing == username:
+                return {"username": username}
             raise HTTPException(status_code=409, detail="Profile already set up. Username cannot be changed.")
 
     try:
@@ -212,7 +216,7 @@ async def setup_profile(
             await db.rollback()
             log.warning("Auto-migration fallback failed (%s), performing direct raw insert", exc2)
             await db.execute(
-                text("INSERT INTO profiles (user_id, username, created_at) VALUES (:u, :un, NOW())"),
+                text("INSERT INTO profiles (user_id, username, created_at) VALUES (:u, :un, CURRENT_TIMESTAMP)"),
                 {"u": user_id, "un": username}
             )
             await db.commit()
