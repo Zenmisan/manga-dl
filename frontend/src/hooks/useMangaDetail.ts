@@ -14,6 +14,7 @@ import { useMangaTracker } from './useMangaTracker'
 import { useMangaChaptersFilter } from './useMangaChaptersFilter'
 
 import { resolveSmartManga } from '../lib/smartUrl'
+import { sortChaptersForDownload } from '../lib/chapterOrder'
 
 export interface Chapter {
   id: string
@@ -315,7 +316,10 @@ export function useMangaDetail() {
     setBulkLoading(true)
     setShowQueueLink(true)
     try {
-      const items = manga.chapters.map((chapter) => ({
+      // Queue chronologically from the earliest chapter (Chapter 1, 2, 3...)
+      const sortedChapters = sortChaptersForDownload(manga.chapters)
+
+      const items = sortedChapters.map((chapter) => ({
         provider,
         mangaId: manga.id,
         chapterId: chapter.id,
