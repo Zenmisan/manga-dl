@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ThemedSpinner } from '../common/ThemedLoader'
 
@@ -54,6 +55,20 @@ export function MangaModals({
   syncEndDate, setSyncEndDate, syncing, handleTrackerSync, editingMeta,
   setEditingMeta, metaDraft, setMetaDraft, saveMetaEdit,
 }: Props) {
+  useEffect(() => {
+    const hasOpenModal = showTrackerModal || showSyncModal || editingMeta
+    if (!hasOpenModal) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showTrackerModal) setShowTrackerModal?.(null)
+        if (showSyncModal) setShowSyncModal?.(null)
+        if (editingMeta) setEditingMeta(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showTrackerModal, showSyncModal, editingMeta, setShowTrackerModal, setShowSyncModal, setEditingMeta])
+
   return (
     <>
       {/* Tracker Search Modal */}

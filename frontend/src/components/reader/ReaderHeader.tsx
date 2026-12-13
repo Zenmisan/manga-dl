@@ -70,8 +70,18 @@ export function ReaderHeader({
     const close = (e: MouseEvent) => {
       if (layoutRef.current && !layoutRef.current.contains(e.target as Node)) setShowLayoutDrop(false)
     }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowLayoutDrop(false)
+    }
+    const handleScroll = () => setShowLayoutDrop(false)
     document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('scroll', handleScroll, true)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('scroll', handleScroll, true)
+    }
   }, [showLayoutDrop])
 
   const LAYOUT_MODES = [
@@ -86,8 +96,18 @@ export function ReaderHeader({
     const close = (e: MouseEvent) => {
       if (dropRef.current && !dropRef.current.contains(e.target as Node)) setShowChapterDrop(false)
     }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowChapterDrop(false)
+    }
+    const handleScroll = () => setShowChapterDrop(false)
     document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('scroll', handleScroll, true)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('scroll', handleScroll, true)
+    }
   }, [showChapterDrop])
 
   // Clamp chapter dropdown to viewport so it never clips off left/right edge on mobile
@@ -169,7 +189,7 @@ export function ReaderHeader({
               </div>
               {chapters.length > 0 && onChapterSelect ? (
                 <button
-                  onClick={() => setShowChapterDrop(p => !p)}
+                  onClick={() => setShowChapterDrop(p => { if (!p) setShowLayoutDrop(false); return !p })}
                   className="inline-flex items-center gap-1 text-[10px] font-bold text-white/30 hover:text-white/60 uppercase tracking-tight truncate transition-colors"
                 >
                   {displayChapter}
@@ -284,7 +304,7 @@ export function ReaderHeader({
               {/* Reading layout picker */}
               <div ref={layoutRef} className="relative hidden sm:block">
                 <button
-                  onClick={() => setShowLayoutDrop(p => !p)}
+                  onClick={() => setShowLayoutDrop(p => { if (!p) setShowChapterDrop(false); return !p })}
                   aria-label="Reading layout"
                   className={cn('p-2.5 hover:bg-white/10 rounded-xl transition-all text-white/30 hover:text-white', showLayoutDrop && 'bg-white/10 text-white', FOCUS_RING)}
                 >

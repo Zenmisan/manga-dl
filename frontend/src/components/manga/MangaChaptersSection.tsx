@@ -158,6 +158,20 @@ export function MangaChaptersSection({
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const contextMenuOpenTime = useRef<number>(0)
 
+  useEffect(() => {
+    if (!contextMenu) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setContextMenu(null)
+    }
+    const handleScroll = () => setContextMenu(null)
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('scroll', handleScroll, true)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('scroll', handleScroll, true)
+    }
+  }, [contextMenu])
+
   // Filter out user hidden chapters
   const visibleChapters = displayedChapters.filter(ch => !hiddenChapters.has(ch.id))
 
@@ -591,7 +605,8 @@ export function MangaChaptersSection({
           <div
             className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs"
             onClick={() => {
-              if (Date.now() - contextMenuOpenTime.current > 300) setContextMenu(null)
+              const isCoarse = window.matchMedia('(pointer: coarse)').matches
+              if (!isCoarse || Date.now() - contextMenuOpenTime.current > 300) setContextMenu(null)
             }}
             onContextMenu={(e) => { e.preventDefault(); setContextMenu(null) }}
           >

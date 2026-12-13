@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { Book, Sparkles, Upload, Search, X } from 'lucide-react'
 import { useDashboardData } from '../hooks/useDashboardData'
@@ -10,6 +10,8 @@ import { DashboardMangaCard } from '../components/dashboard/DashboardMangaCard'
 import { ThemedSkeletonGrid } from '../components/common/ThemedLoader'
 import type { LibraryItem } from '../hooks/useDashboardData'
 import { usePageTitle } from '../lib/usePageTitle'
+import { markAllRead } from '../lib/readTracking'
+import api from '../lib/api'
 
 export default function Dashboard() {
   usePageTitle('Library')
@@ -29,8 +31,70 @@ export default function Dashboard() {
   const isMobileScreen = typeof window !== 'undefined' && window.innerWidth < 768
   const [isSearchExpanded, setIsSearchExpanded] = useState(isMobileScreen)
   const [contentFilter, setContentFilter] = useState<'all' | 'manga' | 'novel'>('all')
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: LibraryItem } | null>(null)
+  const [readTrackingRev, setReadTrackingRev] = useState(0)
+  const ctxMenuRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const searchContainerRef = useRef<HTMLDivElement>(null)
+
+  const handleOpenContextMenu = useCallback((item: LibraryItem, e: React.MouseEvent) => {
+    if (selectMode) return
+    e.preventDefault()
+    e.stopPropagation()
+    const x = Math.min(e.clientX, window.innerWidth - 200)
+    const y = Math.min(e.clientY, window.innerHeight - 180)
+    setContextMenu({ x, y, item })
+  }, [selectMode])
+
+  const handleMarkAsRead = useCallback(async (item: LibraryItem) => {
+    setContextMenu(null)
+    if (item.isLocal) {
+      const localId = item.localId || item.title
+      const files = item.files || []
+      markAllRead('local', localId, files)
+      setReadTrackingRev((r) => r + 1)
+    } else if (item.provider && item.provider_manga_id) {
+      try {
+        const res = await api.get(`/manga/${item.provider}/${item.provider_manga_id}`)
+        const chs = (res.data?.chapters || []).map((c: { id: string }) => c.id)
+        if (chs.length > 0) {
+          markAllRead(item.provider, item.provider_manga_id, chs)
+          setReadTrackingRev((r) => r + 1)
+        }
+      } catch (e) {
+        console.error('Failed to mark all chapters as read:', e)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!contextMenu) return
+    const handlePointerDown = (e: PointerEvent) => {
+      if (ctxMenuRef.current && !ctxMenuRef.current.contains(e.target as Node)) {
+        setContextMenu(null)
+      }
+    }
+    const handleContextMenuDismiss = (e: MouseEvent) => {
+      if (ctxMenuRef.current && !ctxMenuRef.current.contains(e.target as Node)) {
+        setContextMenu(null)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setContextMenu(null)
+    }
+    const handleScroll = () => setContextMenu(null)
+
+    window.addEventListener('pointerdown', handlePointerDown)
+    window.addEventListener('contextmenu', handleContextMenuDismiss)
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('scroll', handleScroll, true)
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown)
+      window.removeEventListener('contextmenu', handleContextMenuDismiss)
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('scroll', handleScroll, true)
+    }
+  }, [contextMenu])
 
   const isExpanded = isSearchExpanded || searchQuery.length > 0
 
@@ -368,12 +432,85 @@ export default function Dashboard() {
                   onToggleSelect={handleToggleSelect}
                   onTogglePin={togglePin}
                   onDelete={handleDeleteItem}
+                  onContextMenu={handleOpenContextMenu}
+                  readTrackingRev={readTrackingRev}
                 />
               )
             })}
           </div>
         )}
       </div>
+
+      {/* Desktop right-click context menu (Single-instance guaranteed) */}
+      {contextMenu && (
+        <div
+          ref={ctxMenuRef}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed z-[200] hidden md:block"
+          style={{
+            top: contextMenu.y,
+            left: contextMenu.x,
+            background: 'rgba(12,12,12,0.97)',
+            border: '1px solid rgba(255,255,255,0.10)',
+            borderRadius: 12,
+            padding: '4px',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            minWidth: 180,
+            boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
+          }}
+        >
+          {[
+            {
+              label: 'Mark as Read',
+              action: () => handleMarkAsRead(contextMenu.item),
+            },
+            {
+              label: 'Download All',
+              action: () => {
+                navigate(`/downloads?manga=${encodeURIComponent(contextMenu.item.title)}`)
+                setContextMenu(null)
+              },
+            },
+            {
+              label: 'Remove from Library',
+              action: () => {
+                handleDeleteItem(contextMenu.item)
+                setContextMenu(null)
+              },
+              danger: true,
+            },
+          ].map((row) => (
+            <button
+              key={row.label}
+              onClick={() => row.action()}
+              style={{
+                display: 'flex',
+                width: '100%',
+                alignItems: 'center',
+                padding: '10px 14px',
+                borderRadius: 8,
+                fontSize: 13,
+                fontWeight: 700,
+                color: (row as { danger?: boolean }).danger ? 'var(--accent)' : 'var(--fg)',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                minHeight: 44,
+                textAlign: 'left',
+              }}
+              onMouseEnter={(e) => {
+                ;(e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'
+              }}
+              onMouseLeave={(e) => {
+                ;(e.currentTarget as HTMLElement).style.background = 'transparent'
+              }}
+            >
+              {row.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <DashboardBulkActionBar
         selectMode={selectMode}

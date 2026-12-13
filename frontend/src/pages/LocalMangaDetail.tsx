@@ -85,8 +85,18 @@ export default function LocalMangaDetail() {
     const close = (e: MouseEvent) => {
       if (ctxRef.current && !ctxRef.current.contains(e.target as Node)) setCtxMenu(null)
     }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCtxMenu(null)
+    }
+    const handleScroll = () => setCtxMenu(null)
     document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('scroll', handleScroll, true)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('scroll', handleScroll, true)
+    }
   }, [ctxMenu])
 
   const goRead = useCallback((chapterId: string) => {
@@ -225,7 +235,12 @@ export default function LocalMangaDetail() {
             <div
               key={ch.id}
               onClick={() => goRead(ch.id)}
-              onContextMenu={(e) => { e.preventDefault(); setCtxMenu({ x: e.clientX, y: e.clientY, chapter: ch }) }}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                const x = Math.min(e.clientX, window.innerWidth - 180)
+                const y = Math.min(e.clientY, window.innerHeight - 150)
+                setCtxMenu({ x, y, chapter: ch })
+              }}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goRead(ch.id) } }}

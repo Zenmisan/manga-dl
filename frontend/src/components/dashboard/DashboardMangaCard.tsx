@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useState, memo, useEffect, useRef } from 'react'
+import { useState, memo } from 'react'
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import {
@@ -8,7 +8,7 @@ import {
 import { cn } from '../../lib/utils'
 import api from '../../lib/api'
 import { buildSmartReadUrl, buildSmartMangaUrl } from '../../lib/smartUrl'
-import { getReadCount, markAllRead } from '../../lib/readTracking'
+import { getReadCount } from '../../lib/readTracking'
 import type { LibraryItem, LastReadEntry } from '../../hooks/useDashboardData'
 
 interface Props {
@@ -24,37 +24,27 @@ interface Props {
   onToggleSelect: (title: string, e: React.MouseEvent) => void
   onTogglePin: (title: string, e: React.MouseEvent) => void
   onDelete: (item: LibraryItem, e: React.MouseEvent) => void
+  onContextMenu: (item: LibraryItem, e: React.MouseEvent) => void
+  readTrackingRev?: number
 }
 
 export const DashboardMangaCard = memo(function DashboardMangaCard({
   item, idx, view, density, selectMode, isSelected, isPinned, lastRead, navigate,
-  onToggleSelect, onTogglePin, onDelete,
+  onToggleSelect, onTogglePin, onDelete, onContextMenu, readTrackingRev: _readTrackingRev,
 }: Props) {
   const [coverError, setCoverError] = useState(false)
-  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null)
-  const ctxMenuRef = useRef<HTMLDivElement>(null)
   const isCloudOnly = !item.isLocal && item.files.length === 0
   const isCompact = view === 'grid' && density === 'compact'
   const chapterCount = item.total_chapters || item.files.length
-  const [localReadCount, setLocalReadCount] = useState<number | null>(null)
-  const readCount = localReadCount !== null
-    ? localReadCount
-    : (item.provider && item.provider_manga_id
-        ? getReadCount(item.provider, item.provider_manga_id)
-        : (item.isLocal ? getReadCount('local', item.localId || item.title) : 0))
+  const readCount = item.provider && item.provider_manga_id
+    ? getReadCount(item.provider, item.provider_manga_id)
+    : (item.isLocal ? getReadCount('local', item.localId || item.title) : 0)
   const unreadCount = !item.isLocal && chapterCount > 0 ? Math.max(0, chapterCount - readCount) : 0
-
-  useEffect(() => {
-    if (!ctxMenu) return
-    const close = () => setCtxMenu(null)
-    document.addEventListener('click', close)
-    return () => document.removeEventListener('click', close)
-  }, [ctxMenu])
 
   const handleContextMenu = (e: React.MouseEvent) => {
     if (selectMode) return
     e.preventDefault()
-    setCtxMenu({ x: e.clientX, y: e.clientY })
+    onContextMenu(item, e)
   }
 
   const targetHref = item.isLocal
@@ -300,79 +290,6 @@ export const DashboardMangaCard = memo(function DashboardMangaCard({
               Continue
             </Link>
           )}
-        </div>
-      )}
-
-      {/* Desktop right-click context menu */}
-      {ctxMenu && (
-        <div
-          ref={ctxMenuRef}
-          onClick={(e) => e.stopPropagation()}
-          className="fixed z-[200] hidden md:block"
-          style={{
-            top: ctxMenu.y,
-            left: ctxMenu.x,
-            background: 'rgba(12,12,12,0.97)',
-            border: '1px solid rgba(255,255,255,0.10)',
-            borderRadius: 12,
-            padding: '4px',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-            minWidth: 180,
-            boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
-          }}
-        >
-          {[
-            {
-              label: 'Mark as Read',
-              action: async () => {
-                setCtxMenu(null)
-                if (item.isLocal) {
-                  const localId = item.localId || item.title
-                  const files = item.files || []
-                  markAllRead('local', localId, files)
-                  setLocalReadCount(files.length)
-                } else if (item.provider && item.provider_manga_id) {
-                  try {
-                    const res = await api.get(`/manga/${item.provider}/${item.provider_manga_id}`)
-                    const chs = (res.data?.chapters || []).map((c: { id: string }) => c.id)
-                    if (chs.length > 0) {
-                      markAllRead(item.provider, item.provider_manga_id, chs)
-                      setLocalReadCount(chs.length)
-                    }
-                  } catch (e) {
-                    console.error('Failed to mark all chapters as read:', e)
-                  }
-                }
-              }
-            },
-            { label: 'Download All', action: () => { navigate(`/downloads?manga=${encodeURIComponent(item.title)}`); setCtxMenu(null) } },
-            { label: 'Remove from Library', action: (e: React.MouseEvent) => { onDelete(item, e); setCtxMenu(null) }, danger: true },
-          ].map((row) => (
-            <button
-              key={row.label}
-              onClick={(e) => row.action(e)}
-              style={{
-                display: 'flex',
-                width: '100%',
-                alignItems: 'center',
-                padding: '10px 14px',
-                borderRadius: 8,
-                fontSize: 13,
-                fontWeight: 700,
-                color: (row as { danger?: boolean }).danger ? 'var(--accent)' : 'var(--fg)',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                minHeight: 44,
-                textAlign: 'left',
-              }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)' }}
-              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent' }}
-            >
-              {row.label}
-            </button>
-          ))}
         </div>
       )}
     </motion.div>

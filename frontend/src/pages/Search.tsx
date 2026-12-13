@@ -394,6 +394,18 @@ export default function SearchPage() {
   const [discoveryBySource, setDiscoveryBySource] = useState<Record<string, { popular: MangaResult[]; latest: MangaResult[] }>>(_discoveryBySource)
   const [discoveryLoading, setDiscoveryLoading] = useState(!_discoveryFetched)
 
+  useEffect(() => {
+    if (!showFilterPanel && !showSourceModal) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowFilterPanel(false)
+        setShowSourceModal(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showFilterPanel, showSourceModal])
+
   // Pre-select source from URL param (?source=mangakatana)
   useEffect(() => {
     const src = searchParams.get('source')

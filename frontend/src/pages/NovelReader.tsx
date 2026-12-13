@@ -81,6 +81,31 @@ export default function NovelReader() {
   const [showComments, setShowComments] = useState(false)
   const [showShortcuts, setShowShortcuts] = useState(false)
 
+  const openSettings = useCallback(() => {
+    setShowChapters(false)
+    setShowComments(false)
+    setShowShortcuts(false)
+    setShowSettings(true)
+  }, [])
+  const openChapters = useCallback(() => {
+    setShowSettings(false)
+    setShowComments(false)
+    setShowShortcuts(false)
+    setShowChapters(true)
+  }, [])
+  const openComments = useCallback(() => {
+    setShowSettings(false)
+    setShowChapters(false)
+    setShowShortcuts(false)
+    setShowComments(true)
+  }, [])
+  const openShortcuts = useCallback(() => {
+    setShowSettings(false)
+    setShowChapters(false)
+    setShowComments(false)
+    setShowShortcuts(true)
+  }, [])
+
   const [settings, setSettings] = useState<NovelSettings>(() => {
     try {
       const saved = localStorage.getItem(SETTINGS_KEY)
@@ -342,21 +367,42 @@ export default function NovelReader() {
       // Chapters drawer: c or C
       if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
-        setShowChapters(prev => !prev)
+        setShowChapters(prev => {
+          if (!prev) {
+            setShowSettings(false)
+            setShowComments(false)
+            setShowShortcuts(false)
+          }
+          return !prev
+        })
         return
       }
 
       // Reading settings: s or S
       if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
-        setShowSettings(prev => !prev)
+        setShowSettings(prev => {
+          if (!prev) {
+            setShowChapters(false)
+            setShowComments(false)
+            setShowShortcuts(false)
+          }
+          return !prev
+        })
         return
       }
 
       // Comments: m or M
       if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
-        setShowComments(prev => !prev)
+        setShowComments(prev => {
+          if (!prev) {
+            setShowSettings(false)
+            setShowChapters(false)
+            setShowShortcuts(false)
+          }
+          return !prev
+        })
         return
       }
 
@@ -424,18 +470,18 @@ export default function NovelReader() {
             <DownloadIcon size={18} />
           </button>
         )}
-        <button onClick={() => setShowChapters(true)} className="p-1.5 rounded hover:bg-white/10 text-white/70 hover:text-white" title="Chapters (C)">
+        <button onClick={openChapters} className="p-1.5 rounded hover:bg-white/10 text-white/70 hover:text-white" title="Chapters (C)">
           <List size={18} />
         </button>
         {provider !== 'local' && (
-          <button onClick={() => setShowComments(true)} className="p-1.5 rounded hover:bg-white/10 text-white/70 hover:text-white" title="Comments (M)">
+          <button onClick={openComments} className="p-1.5 rounded hover:bg-white/10 text-white/70 hover:text-white" title="Comments (M)">
             <MessageCircle size={18} />
           </button>
         )}
-        <button onClick={() => setShowSettings(true)} className="p-1.5 rounded hover:bg-white/10 text-white/70 hover:text-white" title="Reading Settings (S)">
+        <button onClick={openSettings} className="p-1.5 rounded hover:bg-white/10 text-white/70 hover:text-white" title="Reading Settings (S)">
           <Settings2 size={18} />
         </button>
-        <button onClick={() => setShowShortcuts(true)} className="p-1.5 rounded hover:bg-white/10 text-white/70 hover:text-white" title="Keyboard Shortcuts (?)">
+        <button onClick={openShortcuts} className="p-1.5 rounded hover:bg-white/10 text-white/70 hover:text-white" title="Keyboard Shortcuts (?)">
           <Keyboard size={18} />
         </button>
       </header>
@@ -468,7 +514,7 @@ export default function NovelReader() {
           <ChevronLeft size={16} /> Prev
         </button>
         <button
-          onClick={() => setShowChapters(true)}
+          onClick={openChapters}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs text-white/50 hover:bg-white/10"
         >
           <BookOpen size={14} />
@@ -594,14 +640,6 @@ export default function NovelReader() {
           </div>
         </div>
       )}
-
-      <CommentSheet
-        open={showComments}
-        onClose={() => setShowComments(false)}
-        provider={provider}
-        mangaId={decodedNovelId}
-        chapterId={decodedChapterId}
-      />
 
       {/* Keyboard Shortcuts Overlay */}
       <AnimatePresence>

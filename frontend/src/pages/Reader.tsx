@@ -489,8 +489,8 @@ export default function Reader() {
         readingMode={readingMode}
         setReadingMode={setReadingMode}
         onBack={handleBack}
-        onOpenSettings={() => setShowSettingsSheet(true)}
-        onOpenComments={onlinePartsRef.current && mangaTitle !== 'local' ? () => setShowCommentSheet(true) : undefined}
+        onOpenSettings={() => { setShowCommentSheet(false); setShowSettingsSheet(true) }}
+        onOpenComments={onlinePartsRef.current && mangaTitle !== 'local' ? () => { setShowSettingsSheet(false); setShowCommentSheet(true) } : undefined}
         showPageNumber={showPageNumber}
         currentPage={currentPage}
         totalPages={pages.length}
