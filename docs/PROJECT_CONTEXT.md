@@ -1,7 +1,7 @@
 # manga-dl — Full Project Context
 
 Load this file at the start of any new conversation to resume work with full context.
-Last updated: 2026-10-08
+Last updated: 2026-12-14
 
 ---
 
@@ -9,7 +9,7 @@ Last updated: 2026-10-08
 
 manga-dl is a cross-platform manga and light novel reading ecosystem comprising a core web/backend repository and dedicated native client applications:
 
-- **Web Client & Backend Core:** [manga-dl](https://github.com/zenmisan/manga-dl) — React 19 PWA hosted on Firebase (`manga-dl.web.app`) paired with a FastAPI backend on Render. Holds shared JavaScript extensions, sync APIs, and database migrations.
+- **Web Client & Backend Core:** [manga-dl](https://github.com/zenmisan/manga-dl) - React 19 PWA hosted on Firebase Hosting (`https://manga-dl.me` and `manga-dl.web.app`, with a Cloudflare Edge Worker for crawler OpenGraph/SEO) paired with a FastAPI backend on Render (`manga-dl.onrender.com`, with automatic client failover to a backup backend). Holds shared JavaScript extensions, proxy/sync APIs, and database migrations.
 - **Android Native Application:** [manga-dl-android](https://github.com/zenmisan/manga-dl-android) — Native Kotlin and Jetpack Compose mobile app with Room SQLite, OkHttp direct networking, on-device QuickJS scraper execution, and Firebase DataConnect synchronization. (In finishing phases)
 - **Windows Native Application:** [manga-dl-windows](https://github.com/zenmisan/manga-dl-windows) — Native WinUI 3 and Windows App SDK desktop app on .NET 10 with a C++20 dynamic library (`MangaDl.Native`) for Direct2D hardware-accelerated image decoding and border cropping. (In finishing phases)
 - **Linux Native Application:** [manga-dl-linux](https://github.com/zenmisan/manga-dl-linux) — Native GTK4, libadwaita, and Vala / C client tailored to the GNOME desktop environment with embedded QuickJS and libsoup3.
@@ -23,15 +23,16 @@ manga-dl is a cross-platform manga and light novel reading ecosystem comprising 
 
 All manga and novel source scrapers are written in JavaScript and stored in [backend/app/services/extensions/](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions). These files are executed across all platforms:
 
-1. **Web Platform:** Runs extensions inside sandboxed Web Workers (`frontend/src/lib/extensions.ts`). Because web browsers enforce CORS, outbound network calls are relayed through backend proxy endpoints:
-   - `GET /api/manga/proxy/html?url=` — fetch and return raw HTML
-   - `GET /api/manga/proxy/json?url=` — fetch and return parsed JSON
-   - `GET /api/manga/image-proxy?url=` — stream images with TLS/Referer spoofing
-2. **Native Platforms (Android, Windows, Linux):** Run extensions inside embedded JavaScript runtimes (QuickJS on Android/Linux, ChakraCore on Windows). The native host injects the `apiFetch(url, options)` bridge function, which executes directly through native HTTP clients (OkHttp, HttpClient, libsoup3). This completely eliminates CORS restrictions and backend proxy bottlenecks, routing scraper requests through the user's native IP.
+1. **Web Platform:** Runs extensions on the main thread via `new Function('apiFetch', jsCode)` (`frontend/src/lib/extensions.ts`) so scrapers can use the browser's native `DOMParser`. Because browsers enforce CORS, outbound network calls are relayed through backend proxy endpoints:
+   - `GET /api/manga/proxy/html?url=` - fetch and return raw HTML
+   - `GET /api/manga/proxy/json?url=` - fetch and return parsed JSON
+   - `GET /api/manga/image-proxy?url=` - stream images with TLS/Referer spoofing (and descrambling for Asura/Comix.to)
+   - *Security note:* Main-thread execution means third-party extensions installed via URL share the page JS context; only install trusted extension repos.
+2. **Native Platforms (Android, Windows, Linux):** Run extensions inside embedded JavaScript runtimes (QuickJS on Android/Linux, ChakraCore on Windows). The native host injects the `apiFetch(url, options)` bridge function, which executes directly through native HTTP clients (OkHttp, HttpClient, libsoup3). This eliminates CORS restrictions and backend proxy bottlenecks, routing scraper requests through the user's native IP.
 
-### Supported Extension Sources (50 total)
-- **Manga:** MangaDex, Asura Scans, MangaKatana, Omega Scans, Bato.to, MangaKakalot, MangaPill, TCB Scans, MangaHere, Webtoons, Azuki, Comix.to, FlameComics, MangaPlus, plus Madara/WordPress templates (ManhuaHot, ManhwaTop, ZinManga, etc.).
-- **Light & Web Novels:** Royal Road, Scribble Hub, LightNovelWorld, WuxiaWorld, NovelBin, NovelFire, NovelFull, FreeWebNovel, AllNovel, NovelPhoenix, ReadNovelFull, Libread, BrightNovel, ChrysanthemumGarden, ComradeMao, and others.
+### Supported Extension Sources (52 built-in: 29 manga, 23 novels)
+- **Manga:** MangaDex, Asura Scans, WeebCentral, MangaKatana, Omega Scans, Bato.to, MangaKakalot, MangaPill, TCB Scans, MangaHere, Webtoons, Comix.to, FlameComics, MangaPlus, plus Madara/MangaThemesia templates (ManhuaHot, ManhwaTop, ZinManga, etc.).
+- **Light & Web Novels:** Royal Road, Scribble Hub, LightNovelWorld, WuxiaWorld, NovelBin, NovelFire, NovelFull, FreeWebNovel, AllNovel, NovelBuddy, ReadHive, ReadNovelFull, Libread, BrightNovel, ChrysanthemumGarden, ComradeMao, and others.
 
 ---
 
@@ -65,22 +66,27 @@ manga-dl/
 │   │   │   ├── api.ts             # Axios API client
 │   │   │   ├── supabase.ts        # Supabase client instance
 │   │   │   ├── firebase.ts        # Firebase Auth and client instance
-│   │   │   ├── extensions.ts      # ExtensionManager for loading JS scrapers in Web Workers
+│   │   │   ├── extensions.ts      # ExtensionManager for loading JS scrapers via new Function + DOMParser
+│   │   │   ├── clientDownloader.ts # Browser-side CBZ/EPUB downloader & JSZip packager
+│   │   │   ├── directoryPicker.ts # File System Access API local folder export
+│   │   │   ├── storageManager.ts  # IndexedDB & CacheStorage usage stats + LRU auto-pruning
+│   │   │   ├── trackerQueue.ts    # Offline-resilient AniList/MAL progress retry queue
 │   │   │   ├── readTracking.ts    # Chapter read state with Supabase sync
 │   │   │   ├── categories.ts      # Category assignments with Supabase sync
-│   │   │   └── localLibrary.ts    # IndexedDB persistence for offline files
-│   │   └── App.tsx                # Routing, authentication, and session gates
-│   ├── public/                    # Static assets, sitemap.xml, robots.txt
+│   │   │   └── localLibrary.ts    # IndexedDB persistence for offline archives (CBZ/ZIP/EPUB)
+│   │   └── App.tsx                # Routing, authentication, 6-tab Settings, public /:username profiles, comments
+│   ├── public/                    # Static assets, multi-size favicons, sitemap.xml, robots.txt
 │   └── package.json               # Bun project definition
 ├── backend/
 │   └── app/
-│       ├── api/            # Lightweight FastAPI routers (library, manga, sources, users)
-│       ├── services/       # Domain business logic (archive_converter, proxy_service, etc.)
+│       ├── api/            # FastAPI routers (library, manga, sources, users, comments, discovery, auth, backup, support)
+│       ├── core/           # RateLimitAndSecurityMiddleware, supabase_auth, access, discovery_cache, tachibk
+│       ├── services/       # Domain services (archive_converter, proxy_service, asura/comixto descramblers, comixto_token)
 │       │   └── extensions/ # Standalone JavaScript source extension definitions
 │       ├── models/         # SQLAlchemy ORM models
-│       ├── database.py     # Database session management
-│       └── main.py         # Application entry point, lifespan, and CORS configuration
-└── docs/                   # Architectural guides, specifications, and platform matrices
+│       ├── database.py     # Database session management (dynamic Postgres pool sizing)
+│       └── main.py         # Application entry point, lifespan, rate limiter, and CORS configuration
+└── docs/                   # Architectural guides, specifications, QA audits, and platform matrices
 ```
 
 ---

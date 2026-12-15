@@ -1,15 +1,15 @@
 # Cross-Platform Ecosystem Architecture
 
-Last updated: 2026-10-08
+Last updated: 2026-12-14
 
 The manga-dl ecosystem consists of the core Web and backend repository ([manga-dl](https://github.com/zenmisan/manga-dl)) alongside first-class native client applications for Android ([manga-dl-android](https://github.com/zenmisan/manga-dl-android)), Windows ([manga-dl-windows](https://github.com/zenmisan/manga-dl-windows)), Linux ([manga-dl-linux](https://github.com/zenmisan/manga-dl-linux)), and a containerized self-host stack ([manga-dl-selfhost](https://github.com/zenmisan/manga-dl-selfhost)).
 
 ```mermaid
 graph TD
     subgraph Core Repository [manga-dl]
-        A[React 19 Frontend - Vite PWA] --> B[Web Worker Extension Sandbox]
-        C[FastAPI Backend - Python 3.14] --> D[Services Layer & CORS Proxy]
-        E[Shared JS Extensions] --> B
+        A[React 19 Frontend - Vite PWA] --> B[Main-Thread Extension Runner + Client Downloader]
+        C[FastAPI Backend - Python 3.14] --> D[Rate Limiter, Services Layer & CORS Proxy]
+        E[Shared JS Extensions - 52 Built-in] --> B
         E --> C
     end
 
@@ -48,10 +48,10 @@ graph TD
 ## Data Flow: Web vs Native Platforms
 
 ### Web Users (manga-dl frontend)
-- Rely on the browser environment and Vite PWA service worker.
-- Sandboxed by browser Cross-Origin Resource Sharing (CORS) rules. Outbound source requests run inside Web Workers and relay through backend proxy endpoints (`/api/manga/proxy/html`, `/api/manga/proxy/json`, `/api/manga/image-proxy`).
-- Local library items and cached reading states are stored in browser IndexedDB and localStorage.
-- Hosted on Firebase Hosting (`manga-dl.web.app`) with the FastAPI backend on Render.
+- Rely on the browser environment and Vite PWA service worker (`sw.js`).
+- Outbound source requests run on the main thread via `new Function('apiFetch', jsCode)` (so scripts can use `DOMParser`) and relay through backend proxy endpoints (`/api/manga/proxy/html`, `/api/manga/proxy/json`, `/api/manga/image-proxy`).
+- Chapter downloads and CBZ/EPUB packaging execute client-side in the browser (`clientDownloader.ts` + JSZip), with IndexedDB storage (`localLibrary.ts`), LRU auto-pruning (`storageManager.ts`), optional File System Access folder export (`directoryPicker.ts`), and automatic primary-to-backup backend failover (`api.ts`). The Render backend download queue is disabled to conserve free-tier container memory.
+- Hosted on Firebase Hosting (`https://manga-dl.me` and `manga-dl.web.app`, with Cloudflare Edge Worker OpenGraph rendering) with the FastAPI backend on Render (protected by `RateLimitAndSecurityMiddleware`).
 
 ### Native Users (Android, Windows, Linux)
 - Pure platform-native applications operating without WebView wrappers or browser sandbox limitations.
