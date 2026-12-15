@@ -1,10 +1,10 @@
 # manga-dl
 
-[![Web App](https://img.shields.io/badge/Web_App-manga--dl.web.app-3b82f6?style=for-the-badge&logo=google-chrome&logoColor=white)](https://manga-dl.web.app)
+[![Web App](https://img.shields.io/badge/Web_App-manga--dl.web.app-3b82f6?style=for-the-badge&logo=google-chrome&logoColor=white)](https://manga-dl.me)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20Android%20%7C%20Windows%20%7C%20Linux-emerald?style=for-the-badge)](https://manga-dl.web.app)
+[![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20Android%20%7C%20Windows%20%7C%20Linux-emerald?style=for-the-badge)](https://manga-dl.me)
 
-> **Live Web App & PWA**: [**https://manga-dl.web.app**](https://manga-dl.web.app)
+> **Live Web App & PWA**: [**https://manga-dl.web.app**](https://manga-dl.me)
 > 
 > A modern manga, manhwa, and web novel reading ecosystem spanning Web (PWA), native Android, native Windows, and native Linux. Free, open-source alternative to Tachiyomi / Mihon with 50+ built-in scrapers, ad-free offline CBZ/EPUB downloads, and multi-tracker synchronization.
 
@@ -14,7 +14,7 @@
 
 - **500+ sources:** Tachiyomi-compatible extension engine. Install, update, or disable extensions from the Keiyoushi index. Built-in providers include MangaDex, MangaKatana, Asura Scans, Bato.to, NovelBin, and 50+ manga and web novel scrapers.
 - **4 reading modes:** LTR pager, RTL pager, webtoon scroll, vertical pager. Dual-page spread, tap zones, crop borders, webtoon padding, and image filters (brightness, contrast, grayscale, invert, sepia).
-- **Download queue:** Real-time WebSocket progress. Outputs CBZ with ComicInfo.xml and EPUB for novels. Full pause, resume, cancel, and retry support.
+- **Client-side downloads:** Browser-based CBZ (with `ComicInfo.xml`) and EPUB packaging with live progress, IndexedDB offline storage, and optional local folder export via the File System Access API. *(Note: the legacy server-side WebSocket download queue in `backend/app/main.py` is disabled on the hosted Render deployment to stay within free-tier memory limits.)*
 - **Local library:** CBZ, ZIP, and EPUB import. Batch select with download, delete, and move-to-category. Dynamic grid columns, 8 filter modes, custom categories.
 - **Tracking:** AniList, MAL, Kitsu, MangaUpdates, Shikimori, Bangumi. Syncs status, score, chapters read, and dates.
 - **History:** Cloud-synced reading history with date filters (today, week, month).
@@ -185,14 +185,14 @@ All `/api` routes accept an `X-API-Key` header when `API_KEY` is set in backend 
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/manga/providers` | List all sources and health status |
-| `GET` | `/api/manga/search?q=&provider=&page=` | Search across sources |
-| `GET` | `/api/manga/{provider}/{manga_id}` | Manga detail and chapter list |
-| `POST` | `/api/downloads/queue` | Enqueue a chapter download |
-| `GET` | `/api/downloads/active` | Current download queue state |
-| `GET` | `/api/downloads/history` | Last 100 completed and failed jobs |
-| `WS` | `/api/downloads/ws` | Real-time download progress stream |
-| `GET` | `/api/library` | Scan and return local CBZ library |
+| `GET` | `/api/sources/builtins` | List built-in JS extensions and metadata |
+| `GET` | `/api/sources/discovery?providers=` | Cached popular and latest manga discovery feeds |
+| `GET` | `/api/manga/proxy/html?url=` | CORS-bypassing HTML proxy for web extensions |
+| `GET` | `/api/manga/image-proxy?url=` | Proxied chapter/cover image delivery |
+| `GET` | `/api/library` | Return user library entries |
+| `GET` | `/api/users/me` | Current authenticated reader profile |
+
+*(Legacy `/api/downloads/*` and `/api/downloads/ws` server-side queue endpoints are mounted for self-hosted/desktop setups, but the background download worker is disabled in `backend/app/main.py` on hosted Render.)*
 
 Full spec: [`docs/API_SPEC.md`](docs/API_SPEC.md)
 
