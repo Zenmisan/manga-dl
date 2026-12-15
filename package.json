@@ -9,6 +9,7 @@
     "build": "cd frontend && bun run build",
     "start": "bun run dev",
     "build:frontend": "cd frontend && bun run build",
+    "test": "cd frontend && bun test",
     "backend:test": "cd backend && ./venv/bin/pytest"
   },
   "devDependencies": {

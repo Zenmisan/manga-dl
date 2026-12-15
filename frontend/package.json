@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc -b && vite build",
+    "test": "bun test",
     "lint": "eslint .",
     "preview": "vite preview",
     "tauri": "NO_STRIP=true APPIMAGE_EXTRACT_AND_RUN=1 tauri",

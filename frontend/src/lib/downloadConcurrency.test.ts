@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'bun:test'
+import { describe, it, expect, beforeEach, afterEach } from 'bun:test'
 import {
   isLoopbackOrLanHostname,
   isRemoteCloudDomain,
@@ -8,19 +8,31 @@ import {
   setLocalConcurrentDownloadsSetting,
 } from './downloadConcurrency'
 
-const localStore = new Map<string, string>()
-if (typeof (globalThis as any).localStorage === 'undefined') {
-  ;(globalThis as any).localStorage = {
-    getItem: (k: string) => localStore.get(k) ?? null,
-    setItem: (k: string, v: string) => localStore.set(k, String(v)),
-    removeItem: (k: string) => localStore.delete(k),
-    clear: () => localStore.clear(),
+function createMemoryStorage(): Storage {
+  const map = new Map<string, string>()
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => { map.set(k, String(v)) },
+    removeItem: (k: string) => { map.delete(k) },
+    clear: () => { map.clear() },
+    get length() { return map.size },
+    key: (i: number) => Array.from(map.keys())[i] ?? null,
   }
 }
 
 describe('downloadConcurrency detection & policy', () => {
+  const originalLocalStorage = (globalThis as Record<string, unknown>).localStorage
+
   beforeEach(() => {
-    localStorage.clear()
+    ;(globalThis as Record<string, unknown>).localStorage = createMemoryStorage()
+  })
+
+  afterEach(() => {
+    if (originalLocalStorage === undefined) {
+      delete (globalThis as Record<string, unknown>).localStorage
+    } else {
+      ;(globalThis as Record<string, unknown>).localStorage = originalLocalStorage
+    }
   })
 
   it('correctly identifies loopback and private LAN hostnames', () => {

@@ -1,17 +1,17 @@
-import { describe, it, expect, beforeEach } from 'bun:test'
+import { describe, it, expect, beforeEach, afterEach } from 'bun:test'
 
 // Polyfill minimal indexedDB and localStorage for Bun runtime tests
 const store = new Map<string, any>()
-const localStore = new Map<string, string>()
 
-if (typeof (globalThis as any).localStorage === 'undefined') {
-  ;(globalThis as any).localStorage = {
-    getItem: (k: string) => localStore.get(k) ?? null,
-    setItem: (k: string, v: string) => localStore.set(k, String(v)),
-    removeItem: (k: string) => localStore.delete(k),
-    clear: () => localStore.clear(),
-    get length() { return localStore.size },
-    key: (i: number) => Array.from(localStore.keys())[i] ?? null,
+function createMemoryStorage(): Storage {
+  const map = new Map<string, string>()
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => { map.set(k, String(v)) },
+    removeItem: (k: string) => { map.delete(k) },
+    clear: () => { map.clear() },
+    get length() { return map.size },
+    key: (i: number) => Array.from(map.keys())[i] ?? null,
   }
 }
 if (typeof (globalThis as any).indexedDB === 'undefined') {
@@ -71,10 +71,20 @@ import { formatBytes, getStorageEstimate, clearImageAndReadingCaches, pruneStale
 import { saveLocalManga, getAllLocalManga, clearAllLocalManga, deleteLocalMangaBySeries, getLocalLibraryStats } from './localLibrary'
 
 describe('storageManager and localLibrary cleanup', () => {
+  const originalLocalStorage = (globalThis as Record<string, unknown>).localStorage
+
   beforeEach(async () => {
     store.clear()
-    localStorage.clear()
+    ;(globalThis as Record<string, unknown>).localStorage = createMemoryStorage()
     await clearAllLocalManga()
+  })
+
+  afterEach(() => {
+    if (originalLocalStorage === undefined) {
+      delete (globalThis as Record<string, unknown>).localStorage
+    } else {
+      ;(globalThis as Record<string, unknown>).localStorage = originalLocalStorage
+    }
   })
 
   it('formats bytes correctly', () => {
