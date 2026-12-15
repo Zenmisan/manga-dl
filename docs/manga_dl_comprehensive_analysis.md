@@ -29,7 +29,7 @@ quadrantChart
 * **Storage Consumption Constraints:** Offline archives consume significant device storage, demanding aggressive eviction and sync optimization.
 
 ### Opportunities (External, Positive)
-* **Source Extension Standardization:** Standardized `apiFetch` JavaScript extension interface allowing source sharing across all native platforms and web workers.
+* **Source Extension Standardization:** Standardized `apiFetch` JavaScript extension interface allowing source sharing across all native platforms and the web client (`extensions.ts`).
 * **Supabase CDN Deliverability:** Direct downloads of pre-packaged release assets from Supabase Storage instead of redirections to GitHub.
 * **Progressive Web App (PWA) Penetration:** Seamless offline installation on platforms where app store rules restrict sideloading.
 

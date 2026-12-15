@@ -2,16 +2,16 @@
 
 **Date**: October 31, 2026  
 **Audited Repositories**:
-- Atsumeru Server: `/home/zenmi/Projects/Atsumeru` (Java, Spring Boot)
-- Atsumeru Manager Desktop: `/home/zenmi/Projects/AtsumeruManager` (JavaFX, GluonFX)
-- Atsumeru Android: `/home/zenmi/Projects/AtsumeruAndroid` (Closed-source APK distribution)
-- Atsumeru Web: `/home/zenmi/Projects/AtsumeruWeb` (React, TypeScript, Orval OpenAPI)
-- Atsumeru API: `/home/zenmi/Projects/Atsumeru-API` (Java REST client wrapper)
-- manga-dl Web (Reference): `/home/zenmi/Projects/manga-dl`
-- manga-dl Android: `/home/zenmi/Projects/manga-dl-android`
-- manga-dl Windows: `/home/zenmi/Projects/manga-dl-windows`
-- manga-dl Linux: `/home/zenmi/Projects/manga-dl-linux`
-- Keiyoushi Extensions: `/home/zenmi/Projects/extensions-source`
+- Atsumeru Server: `../Atsumeru` (Java, Spring Boot)
+- Atsumeru Manager Desktop: `../AtsumeruManager` (JavaFX, GluonFX)
+- Atsumeru Android: `../AtsumeruAndroid` (Closed-source APK distribution)
+- Atsumeru Web: `../AtsumeruWeb` (React, TypeScript, Orval OpenAPI)
+- Atsumeru API: `../Atsumeru-API` (Java REST client wrapper)
+- manga-dl Web (Reference): `../manga-dl`
+- manga-dl Android: `../manga-dl-android`
+- manga-dl Windows: `../manga-dl-windows`
+- manga-dl Linux: `../manga-dl-linux`
+- Keiyoushi Extensions: `../extensions-source`
 
 ---
 
@@ -35,7 +35,7 @@ A deep code inspection of all 5 Atsumeru repositories reveals that **Atsumeru ha
 
 ## 2. Deep Dive: How Atsumeru Parses Titles, Chapters, and Volumes
 
-In `/home/zenmi/Projects/Atsumeru/src/main/java/xyz/atsumeru/web/helper/ChapterRecognition.java`, Atsumeru parses volume and chapter numbers from archive filenames using a multi-pass regex pipeline:
+In `../Atsumeru/src/main/java/xyz/atsumeru/web/helper/ChapterRecognition.java`, Atsumeru parses volume and chapter numbers from archive filenames using a multi-pass regex pipeline:
 
 ### 1. Volume Number Extraction
 ```java
@@ -59,13 +59,13 @@ Pattern skipIfExtraOrSpecialOccur = Pattern.compile("(\\bextra\\b|\\bspecial\\b|
 ```
 
 ### What manga-dl Can Adopt from Atsumeru's Parser:
-In [`frontend/src/lib/archiveInspector.ts`](file:///home/zenmi/Projects/manga-dl/frontend/src/lib/archiveInspector.ts), manga-dl currently uses basic splitting on dashes. Adopting Atsumeru's Comiket tag stripping (`^\(c\d+\)`) and explicit multi-language season/volume prefixes will prevent multi-chapter CBZ archives from mistaking publication years (e.g. `2024`) for chapter numbers.
+In [`frontend/src/lib/archiveInspector.ts`](../frontend/src/lib/archiveInspector.ts), manga-dl currently uses basic splitting on dashes. Adopting Atsumeru's Comiket tag stripping (`^\(c\d+\)`) and explicit multi-language season/volume prefixes will prevent multi-chapter CBZ archives from mistaking publication years (e.g. `2024`) for chapter numbers.
 
 ---
 
 ## 3. The Core Challenge: Why Only 3-5 Sources Work Reliably in manga-dl
 
-Currently in [`backend/app/services/extensions/`](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/), manga-dl has ~40 JavaScript extension files. However, only 3-5 consistently work in practice. Here is why:
+Currently in [`backend/app/services/extensions/`](../backend/app/services/extensions/), manga-dl has ~40 JavaScript extension files. However, only 3-5 consistently work in practice. Here is why:
 
 ### Cause 1: Cloudflare Turnstile & DDoS Guard Barriers
 - Sources like **Bato.to**, **Asura Scans**, **FlameComics**, and **MangaKakalot** have transitioned to Cloudflare Managed Challenges or Turnstile.
@@ -85,7 +85,7 @@ Currently in [`backend/app/services/extensions/`](file:///home/zenmi/Projects/ma
 
 ## 4. How High-Output Projects (Keiyoushi / Tachiyomi / Mihon) Solve This
 
-Analyzing `/home/zenmi/Projects/extensions-source` (the Keiyoushi repository) reveals the three pillars that allow them to maintain 100+ working sources:
+Analyzing `../extensions-source` (the Keiyoushi repository) reveals the three pillars that allow them to maintain 100+ working sources:
 
 ### Pillar 1: Favor Internal JSON APIs Over HTML Scraping
 Whenever possible, top scrapers bypass the front-facing HTML website and target the underlying JSON REST or GraphQL endpoints that the website's frontend uses:
@@ -119,7 +119,7 @@ These sources do not rely on fragile HTML parsing and have 99% uptime:
 5. **NovelBuddy / FreeWebNovel**: For light novels, these two remain the most stable text sources.
 
 ### Priority 2: Unify Madara & MangaThemesia Templates
-- In [`backend/app/services/extensions/madara.template.js`](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/madara.template.js), update the chapter AJAX endpoint from `/ajax/chapters/` to also fall back to direct HTML list selectors if AJAX fails.
+- In [`backend/app/services/extensions/madara.template.js`](../backend/app/services/extensions/madara.template.js), update the chapter AJAX endpoint from `/ajax/chapters/` to also fall back to direct HTML list selectors if AJAX fails.
 - This single fix repairs 8+ broken sources (including various regional scanlators).
 
 ### Priority 3: Client-Side Direct Scraping on Native Platforms

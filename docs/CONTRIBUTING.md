@@ -64,7 +64,7 @@ The Android client is a native Kotlin and Jetpack Compose application with on-de
 
 ### Building and Running
 ```bash
-cd /home/zenmi/Projects/manga-dl-android
+cd ../manga-dl-android
 
 # Build the debug APK using the Gradle wrapper
 ./gradlew assembleDebug
@@ -76,7 +76,7 @@ cd /home/zenmi/Projects/manga-dl-android
 ./gradlew installDebug
 ```
 
-Alternatively, open `/home/zenmi/Projects/manga-dl-android` in Android Studio, sync Gradle, and press **Run**.
+Alternatively, open `../manga-dl-android` in Android Studio, sync Gradle, and press **Run**.
 
 ---
 
@@ -131,7 +131,7 @@ ninja -C build
 To test the containerized multi-user self-hosting environment:
 
 ```bash
-cd /home/zenmi/Projects/manga-dl-selfhost
+cd ../manga-dl-selfhost
 
 # Review environment configuration
 cp .env.example .env
@@ -147,7 +147,7 @@ docker compose logs -f
 
 ## 7. Writing Shared JavaScript Extensions
 
-All scrapers live in [backend/app/services/extensions/](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions) and are shared across all platforms without code duplication.
+All scrapers live in [backend/app/services/extensions/](../backend/app/services/extensions) and are shared across all platforms without code duplication.
 
 ### Contract Requirements
 Each extension file exports a global `extension` object implementing the following interface:
@@ -177,7 +177,7 @@ var extension = {
 ```
 
 ### Runtime Environment Constraints
-Because extensions run across Web Workers, Android QuickJS, Windows ChakraCore, and Linux QuickJS, you must adhere to these rules:
+Because extensions run across the Web client (`new Function` + `DOMParser`), Android QuickJS, Windows ChakraCore, and Linux QuickJS, you must adhere to these rules:
 - **No Node.js APIs:** Do not use `require`, `process`, `fs`, `path`, or `Buffer`.
 - **No Direct DOM APIs:** Do not assume `document` or `window` exists. Parse HTML strings using regular expressions or lightweight parsing helpers.
 - **Allowed Globals:** `JSON`, `RegExp`, `btoa`, `atob`, `encodeURIComponent`, `decodeURIComponent`, `Math`, `Date`, `Array`, `Object`, `String`.

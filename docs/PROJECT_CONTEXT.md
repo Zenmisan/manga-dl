@@ -21,7 +21,7 @@ manga-dl is a cross-platform manga and light novel reading ecosystem comprising 
 
 ## Shared JavaScript Extension Architecture
 
-All manga and novel source scrapers are written in JavaScript and stored in [backend/app/services/extensions/](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions). These files are executed across all platforms:
+All manga and novel source scrapers are written in JavaScript and stored in [backend/app/services/extensions/](../backend/app/services/extensions). These files are executed across all platforms:
 
 1. **Web Platform:** Runs extensions on the main thread via `new Function('apiFetch', jsCode)` (`frontend/src/lib/extensions.ts`) so scrapers can use the browser's native `DOMParser`. Because browsers enforce CORS, outbound network calls are relayed through backend proxy endpoints:
    - `GET /api/manga/proxy/html?url=` - fetch and return raw HTML
@@ -51,7 +51,7 @@ All manga and novel source scrapers are written in JavaScript and stored in [bac
 
 ---
 
-## Core Repository Structure ([manga-dl](file:///home/zenmi/Projects/manga-dl))
+## Core Repository Structure ([manga-dl](../))
 
 ```
 manga-dl/

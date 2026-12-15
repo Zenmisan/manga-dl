@@ -76,4 +76,4 @@ Transition from hybrid WebView/Rust wrappers to dedicated platform-native reposi
 - [x] **[manga-dl-windows](https://github.com/zenmisan/manga-dl-windows)**: Native WinUI 3 + Windows App SDK app on .NET 10 with C++20 dynamic library (`MangaDl.Native`) for Direct2D hardware acceleration, image decoding, and border cropping. (Finishing phases)
 - [x] **[manga-dl-linux](https://github.com/zenmisan/manga-dl-linux)**: Native GTK4 + libadwaita + Vala / C app adhering to GNOME Human Interface Guidelines.
 - [x] **[manga-dl-selfhost](https://github.com/zenmisan/manga-dl-selfhost)**: Containerized Docker Compose environment for single-command self-hosting.
-- [x] **Shared JS Extensions**: Maintain all scrapers in [backend/app/services/extensions/](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions) using the common `apiFetch` bridge contract across all platforms.
+- [x] **Shared JS Extensions**: Maintain all scrapers in [backend/app/services/extensions/](../backend/app/services/extensions) using the common `apiFetch` bridge contract across all platforms.

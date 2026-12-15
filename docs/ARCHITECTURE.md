@@ -86,7 +86,7 @@ apiFetch(url, options) -> Promise<{ status: number, text: string, json: object }
 
 ## Client-Side Caching (Web)
 
-All API calls in the web client go through TanStack Query v5 ([queries.ts](file:///home/zenmi/Projects/manga-dl/frontend/src/lib/queries.ts)). Per-endpoint stale times:
+All API calls in the web client go through TanStack Query v5 ([queries.ts](../frontend/src/lib/queries.ts)). Per-endpoint stale times:
 
 | Endpoint | Stale Time |
 |----------|-----------|
@@ -138,7 +138,7 @@ frontend/src/
     queries.ts    Central TanStack Query hooks and query key constants
     api.ts        Axios instance with base URL and API key header
     store.ts      Zustand persist store (UI preferences)
-    extensions.ts ExtensionManager — loads and runs JS extensions in Web Workers
+    extensions.ts ExtensionManager - loads and runs JS extensions on the main thread via new Function + DOMParser
     localLibrary.ts  IndexedDB CRUD for local CBZ/EPUB items
     smartUrl.ts   Build /read/:title-slug-:extCode/:chapterSlug URLs
     readTracking.ts  Chapter read state — localStorage and Supabase sync

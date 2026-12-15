@@ -19,7 +19,7 @@ Legend:
 |---------|-----------|------------------|------------------|----------------|-------|
 | Reading modes (LTR, RTL, Webtoon, Pager) | [Supported] | [Supported] | [Supported] | [Supported] | Native implementations use platform-optimized viewports |
 | Online streaming without downloading | [Supported] | [Supported] | [Supported] | [Supported] | Web relays via proxy; Native connects directly |
-| On-device scraper execution | [Supported] | [Supported] | [Supported] | [Supported] | Web uses Web Workers; Native uses embedded JS engines |
+| On-device scraper execution | [Supported] | [Supported] | [Supported] | [Supported] | Web runs JS via `new Function` + `DOMParser` on main thread; Native uses embedded JS engines / native parsers |
 | Direct source networking (no proxy) | [Not Supported] | [Supported] | [Supported] | [Supported] | Web is constrained by browser CORS |
 | Local library management | [Supported] | [Supported] | [Supported] | [Supported] | Web uses IndexedDB; Native uses local SQLite and filesystem |
 | CBZ / EPUB reading | [Supported] | [Supported] | [Supported] | [Supported] | Native platforms parse via platform runtimes |
@@ -39,10 +39,10 @@ Legend:
 
 ## Platform Details
 
-### 1. Web (PWA) — [manga-dl](file:///home/zenmi/Projects/manga-dl)
+### 1. Web (PWA) — [manga-dl](../)
 Web is the baseline cross-platform entry point, accessible through modern browsers and installable as a Progressive Web App.
 - **Frontend Stack:** React 19, Vite, TanStack Query v5, Zustand, Tailwind CSS.
-- **Scraper Execution:** Web Workers executing shared JavaScript source definitions.
+- **Scraper Execution:** Main-thread JavaScript evaluation (`new Function('apiFetch', jsCode)` with native `DOMParser`) executing shared source definitions.
 - **Network Model:** Outbound requests relay through the FastAPI backend proxy (`/api/manga/proxy/*`) to circumvent browser CORS restrictions.
 - **Local Storage:** IndexedDB for cached chapters, cover blobs, and local CBZ/EPUB imports.
 - **Sync:** Real-time sync with Supabase PostgreSQL and Storage.

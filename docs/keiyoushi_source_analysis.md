@@ -6,8 +6,8 @@ This report analyzes the architecture, scraping techniques, and protection worka
 
 ## 1. Repository Structure Overview
 
-* **[extensions](file:///home/zenmi/Projects/extensions)**: The compiled output repository. It hosts the package index (`index.json`) and pre-built Android APK binaries.
-* **[extensions-source](file:///home/zenmi/Projects/extensions-source)**: A Gradle-based Kotlin monorepo hosting the source files for 400+ extensions categorized by language (under `src/`), along with shared libraries and templates (`lib-multisrc/`).
+* **[extensions](../../extensions)**: The compiled output repository. It hosts the package index (`index.json`) and pre-built Android APK binaries.
+* **[extensions-source](../../extensions-source)**: A Gradle-based Kotlin monorepo hosting the source files for 400+ extensions categorized by language (under `src/`), along with shared libraries and templates (`lib-multisrc/`).
 
 ---
 
@@ -50,7 +50,7 @@ This single class would instantly unlock support for dozens of Madara-based scan
 
 ## 3. Advanced Bypass and Scraping Techniques
 
-Analyzing the [AsuraScans.kt](file:///home/zenmi/Projects/extensions-source/src/en/asurascans/src/eu/kanade/tachiyomi/extension/en/asurascans/AsuraScans.kt) source code reveals two advanced patterns used to scrape the modern Astro-based Asura Scans platform:
+Analyzing the [AsuraScans.kt](../../extensions-source/src/en/asurascans/src/eu/kanade/tachiyomi/extension/en/asurascans/AsuraScans.kt) source code reveals two advanced patterns used to scrape the modern Astro-based Asura Scans platform:
 
 ### A. Astro Prop Extraction & Deserialization
 Astro pages hydrate client-side interactive elements (like the reader) by serializing the component state inside `<astro-island>` tags as a JSON `props` attribute.

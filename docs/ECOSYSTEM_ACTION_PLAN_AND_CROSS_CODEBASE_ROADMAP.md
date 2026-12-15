@@ -2,17 +2,17 @@
 
 This document details the exact technical status, architectural gaps, and required work items across all companion repositories in the `manga-dl` ecosystem:
 
-1. [manga-dl-android](file:///home/zenmi/Projects/manga-dl-android) (Native Android - Jetpack Compose, Kotlin)
-2. [manga-dl-apple](file:///home/zenmi/Projects/manga-dl-apple) (Native iOS & macOS - SwiftUI, Swift)
-3. [manga-dl-linux](file:///home/zenmi/Projects/manga-dl-linux) (Native Linux - C++20, Qt6 / QML, QuickJS-ng)
-4. [manga-dl-windows](file:///home/zenmi/Projects/manga-dl-windows) (Native Windows - C# / .NET 8, WinUI 3, ChakraCore/Jint)
-5. [manga-dl-selfhost](file:///home/zenmi/Projects/manga-dl-selfhost) (Self-Hosted Deployment - FastAPI, Docker, Celery)
+1. [manga-dl-android](../../manga-dl-android) (Native Android - Jetpack Compose, Kotlin)
+2. [manga-dl-apple](../../manga-dl-apple) (Native iOS & macOS - SwiftUI, Swift)
+3. [manga-dl-linux](../../manga-dl-linux) (Native Linux - C++20, Qt6 / QML, QuickJS-ng)
+4. [manga-dl-windows](../../manga-dl-windows) (Native Windows - C# / .NET 8, WinUI 3, ChakraCore/Jint)
+5. [manga-dl-selfhost](../../manga-dl-selfhost) (Self-Hosted Deployment - FastAPI, Docker, Celery)
 
 ---
 
 ## 1. Executive Summary: Cross-Cutting Findings
 
-Across the ecosystem, the core Web client ([manga-dl](file:///home/zenmi/Projects/manga-dl)) has established standard implementations for:
+Across the ecosystem, the core Web client ([manga-dl](../)) has established standard implementations for:
 - Resilient source scrapers (including AJAX fallback for WordPress Madara engines and unblocked high-yield sources like WeebCentral).
 - Cloud sync (Supabase PostgREST for subscriptions, reading progress, and categories).
 - Gamification & Community (Hunter ranks, 21 badges, activity heatmaps, global reader leaderboards, and threaded chapter comments).
@@ -30,16 +30,16 @@ However, the companion codebases currently exhibit significant drift:
 
 ### Current Status
 - **Stack**: Jetpack Compose, Kotlin Coroutines/Flow, Room DB (SQLite), OkHttp3 with Cloudflare interceptor, Supabase Auth + PostgREST sync, Firebase Google Sign-In.
-- **Source Engine**: Pure native Kotlin sources located in [data/source/manga/](file:///home/zenmi/Projects/manga-dl-android/app/src/main/kotlin/com/mangadl/android/data/source/manga/) and [data/source/novel/](file:///home/zenmi/Projects/manga-dl-android/app/src/main/kotlin/com/mangadl/android/data/source/novel/). QuickJS execution was replaced with native Jsoup scraping.
+- **Source Engine**: Pure native Kotlin sources located in [data/source/manga/](../../manga-dl-android/app/src/main/kotlin/com/mangadl/android/data/source/manga/) and [data/source/novel/](../../manga-dl-android/app/src/main/kotlin/com/mangadl/android/data/source/novel/). QuickJS execution was replaced with native Jsoup scraping.
 
 ### Action Items & Required Work
 1. **Fix Webtoons Search Selector**:
-   - In [WebtoonsSource.kt](file:///home/zenmi/Projects/manga-dl-android/app/src/main/kotlin/com/mangadl/android/data/source/manga/WebtoonsSource.kt#L64), `doc.select(".card_item, .info_area, li[class*=card]")` misses modern search results because list items are unclassed `<li>` tags.
+   - In [WebtoonsSource.kt](../../manga-dl-android/app/src/main/kotlin/com/mangadl/android/data/source/manga/WebtoonsSource.kt#L64), `doc.select(".card_item, .info_area, li[class*=card]")` misses modern search results because list items are unclassed `<li>` tags.
    - Update to direct anchor matching: `doc.select("a[href*=title_no=]")` and extract parent card details.
 2. **Implement WeebCentral Native Source**:
    - Create `WeebCentralSource.kt` in `data/source/manga/`.
    - Endpoints: Base URL `https://weebcentral.com`, search `/search/data?text={query}&page={page}`, manga detail `/series/{id}`, chapter list `/series/{id}/full-chapter-list`, page viewer `/chapters/{id}/images`.
-   - Register in [SourceManager.kt](file:///home/zenmi/Projects/manga-dl-android/app/src/main/kotlin/com/mangadl/android/data/source/SourceManager.kt).
+   - Register in [SourceManager.kt](../../manga-dl-android/app/src/main/kotlin/com/mangadl/android/data/source/SourceManager.kt).
 3. **Add High-Yield Sources**:
    - Implement native Kotlin sources for `FlameScansSource.kt` and `MangaPillSource.kt`.
    - Add Madara support with AJAX fallback: implement `MadaraSource.kt` template supporting `POST /ajax/chapters/` to support `ManhwaTop` and `ZinManga`.
@@ -55,15 +55,15 @@ However, the companion codebases currently exhibit significant drift:
 
 ### Current Status
 - **Stack**: SwiftUI Multiplatform (iOS 16+ / macOS 12+), GRDB.swift (SQLite WAL), URLSession, Kingfisher, ZipFoundation.
-- **Source Engine**: Native Swift scrapers in [Shared/Sources/](file:///home/zenmi/Projects/manga-dl-apple/Shared/Sources/).
-- **Current Sources**: Only 3 manga ([MangaDexSource.swift](file:///home/zenmi/Projects/manga-dl-apple/Shared/Sources/Manga/MangaDexSource.swift), [MangaKakalotSource.swift](file:///home/zenmi/Projects/manga-dl-apple/Shared/Sources/Manga/MangaKakalotSource.swift), [AsuraScansSource.swift](file:///home/zenmi/Projects/manga-dl-apple/Shared/Sources/Manga/AsuraScansSource.swift)) and 2 novel ([RoyalRoadSource.swift](file:///home/zenmi/Projects/manga-dl-apple/Shared/Sources/Novel/RoyalRoadSource.swift), [NovelBinSource.swift](file:///home/zenmi/Projects/manga-dl-apple/Shared/Sources/Novel/NovelBinSource.swift)).
+- **Source Engine**: Native Swift scrapers in [Shared/Sources/](../../manga-dl-apple/Shared/Sources/).
+- **Current Sources**: Only 3 manga ([MangaDexSource.swift](../../manga-dl-apple/Shared/Sources/Manga/MangaDexSource.swift), [MangaKakalotSource.swift](../../manga-dl-apple/Shared/Sources/Manga/MangaKakalotSource.swift), [AsuraScansSource.swift](../../manga-dl-apple/Shared/Sources/Manga/AsuraScansSource.swift)) and 2 novel ([RoyalRoadSource.swift](../../manga-dl-apple/Shared/Sources/Novel/RoyalRoadSource.swift), [NovelBinSource.swift](../../manga-dl-apple/Shared/Sources/Novel/NovelBinSource.swift)).
 
 ### Action Items & Required Work
 1. **Expand Source Catalog**:
    - Build `WeebCentralSource.swift` using Swift Concurrency (`async/await`) and HTML parsing.
    - Build `MangaKatanaSource.swift`, `OmegaScansSource.swift`, `WebtoonsSource.swift`, and `MangaPillSource.swift`.
    - Build `NovelFireSource.swift` and `NovelFullSource.swift`.
-   - Register all in [SourceManager.swift](file:///home/zenmi/Projects/manga-dl-apple/Shared/Sources/Base/SourceManager.swift).
+   - Register all in [SourceManager.swift](../../manga-dl-apple/Shared/Sources/Base/SourceManager.swift).
 2. **Implement Tracker OAuth (AniList & MyAnimeList)**:
    - Create `Shared/Tracking/TrackerManager.swift` and `TrackerOAuthService.swift`.
    - Use `ASWebAuthenticationSession` with custom URL scheme (`mangadl://auth/tracker/callback`) to handle OAuth redirect loops on both iOS and macOS.
@@ -73,7 +73,7 @@ However, the companion codebases currently exhibit significant drift:
    - Implement `LeaderboardView.swift` (Hunter Leaderboard with top 3 podium and period filtering).
    - Implement `CommentSheet.swift` for chapter comments viewing and posting.
 4. **Assets & Resources**:
-   - Populate [Resources/](file:///home/zenmi/Projects/manga-dl-apple/Resources/) with the ecosystem typography fonts (`PTSerif-Regular.ttf`, `PTSerif-Bold.ttf`, `Inter-Regular.ttf`, `Inter-Bold.ttf`) for reader styling.
+   - Populate [Resources/](../../manga-dl-apple/Resources/) with the ecosystem typography fonts (`PTSerif-Regular.ttf`, `PTSerif-Bold.ttf`, `Inter-Regular.ttf`, `Inter-Bold.ttf`) for reader styling.
 
 ---
 
@@ -85,9 +85,9 @@ However, the companion codebases currently exhibit significant drift:
 
 ### Action Items & Required Work
 1. **Synchronize JavaScript Extensions**:
-   - Copy updated [madara.template.js](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/madara.template.js) to [assets/extensions/madara.template.js](file:///home/zenmi/Projects/manga-dl-linux/assets/extensions/madara.template.js) to enable AJAX chapter loading.
-   - Copy updated [webtoons.js](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/webtoons.js) to [assets/extensions/webtoons.js](file:///home/zenmi/Projects/manga-dl-linux/assets/extensions/webtoons.js) to fix search card matching.
-   - Add [weebcentral.js](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/weebcentral.js) into `assets/extensions/`.
+   - Copy updated [madara.template.js](../backend/app/services/extensions/madara.template.js) to [assets/extensions/madara.template.js](../../manga-dl-linux/assets/extensions/madara.template.js) to enable AJAX chapter loading.
+   - Copy updated [webtoons.js](../backend/app/services/extensions/webtoons.js) to [assets/extensions/webtoons.js](../../manga-dl-linux/assets/extensions/webtoons.js) to fix search card matching.
+   - Add [weebcentral.js](../backend/app/services/extensions/weebcentral.js) into `assets/extensions/`.
    - Delete dead source scripts (`azuki.js`, `manhwaget.js`, `manhwamanhua.js`).
    - Re-generate `assets/extensions/MANIFEST.sha256`.
 2. **Implement Missing Screens & Modals**:
@@ -107,7 +107,7 @@ However, the companion codebases currently exhibit significant drift:
 
 ### Action Items & Required Work
 1. **Synchronize JavaScript Extensions**:
-   - Copy updated [madara.template.js](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/madara.template.js), [webtoons.js](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/webtoons.js), and [weebcentral.js](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/weebcentral.js) into [src/MangaDl.App/Assets/extensions/](file:///home/zenmi/Projects/manga-dl-windows/src/MangaDl.App/Assets/extensions/).
+   - Copy updated [madara.template.js](../backend/app/services/extensions/madara.template.js), [webtoons.js](../backend/app/services/extensions/webtoons.js), and [weebcentral.js](../backend/app/services/extensions/weebcentral.js) into [src/MangaDl.App/Assets/extensions/](../../manga-dl-windows/src/MangaDl.App/Assets/extensions/).
    - Update `MangaDl.App.csproj` to include `weebcentral.js` as an embedded content asset.
    - Remove deprecated files (`azuki.js`, `manhwaget.js`, `manhwamanhua.js`).
 2. **Implement Missing Screens & Modals**:
@@ -129,7 +129,7 @@ However, the companion codebases currently exhibit significant drift:
 
 ### Action Items & Required Work
 1. **Fix Broken Docker Compose Build (Critical)**:
-   - [docker-compose.yml](file:///home/zenmi/Projects/manga-dl-selfhost/docker-compose.yml#L27-L38) specifies:
+   - [docker-compose.yml](../../manga-dl-selfhost/docker-compose.yml#L27-L38) specifies:
      ```yaml
      frontend:
        build:
@@ -139,7 +139,7 @@ However, the companion codebases currently exhibit significant drift:
    - The `./frontend` directory does not exist in `manga-dl-selfhost`.
    - Resolution: Create a lightweight `frontend/` directory with an Nginx Dockerfile that serves the production SPA build (`dist/`) generated by `bun run build` from `manga-dl/frontend`, or configure Docker Compose to pull a pre-built static container image.
 2. **Synchronize Extensions**:
-   - Copy updated [madara.template.js](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/madara.template.js), [webtoons.js](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/webtoons.js), and [weebcentral.js](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions/weebcentral.js) into `backend/app/services/extensions/`.
+   - Copy updated [madara.template.js](../backend/app/services/extensions/madara.template.js), [webtoons.js](../backend/app/services/extensions/webtoons.js), and [weebcentral.js](../backend/app/services/extensions/weebcentral.js) into `backend/app/services/extensions/`.
    - Register `weebcentral` in `backend/app/services/js_extensions.py`.
    - Prune dead extensions (`azuki.js`, `manhwaget.js`, `manhwamanhua.js`).
 3. **Router & Schema Alignment**:

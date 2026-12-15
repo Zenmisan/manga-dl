@@ -76,7 +76,7 @@ Enable Row Level Security (RLS) on all user-scoped tables per policies in `docs/
 ## Extension and Provider Constraints
 
 ### Keiyoushi Index Format
-The community Keiyoushi index supplies Android APK metadata packages rather than raw JavaScript sources. Installed third-party packages act as discovery catalogs, whereas data scraping executes through the built-in JavaScript sources in [backend/app/services/extensions/](file:///home/zenmi/Projects/manga-dl/backend/app/services/extensions).
+The community Keiyoushi index supplies Android APK metadata packages rather than raw JavaScript sources. Installed third-party packages act as discovery catalogs, whereas data scraping executes through the built-in JavaScript sources in [backend/app/services/extensions/](../backend/app/services/extensions).
 
 ### Source Migration Disk Paths
 Migrating a title to an alternative provider updates the database record, but downloaded archives retain their original filesystem path until re-downloaded or moved.

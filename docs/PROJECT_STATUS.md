@@ -63,7 +63,7 @@ Integrated Google Sign-In via Firebase Authentication. Added automated username 
 Server-side discovery endpoints (`/api/discovery/popular`, `/api/discovery/latest`) with file-backed caching. Added `SourceToggleModal` in search. Tuned scraping selectors and User-Agent impersonation for top providers.
 
 ### Phase 23: Local Build Provisioning and Hygiene
-Automated local Android SDK toolchain provisioning (`/home/zenmi/Android/Sdk`). Cleaned repository tracking for database and cache files.
+Automated local Android SDK toolchain provisioning (`$ANDROID_HOME`). Cleaned repository tracking for database and cache files.
 
 ### Phase 24: Real-Time Webtoon Scroll Tracking and Visual Polish
 Real-time viewport intersection observer in reader view synchronizing the active page counter and progress bar. In-chapter visual reading percentage indicators on chapter cards. Contextual resume button labels. Dynamic tab titles and enriched social meta tags.
@@ -115,7 +115,7 @@ Self-Host Repository (manga-dl-selfhost):
 |---|---|
 | Web Frontend | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query v5, Zustand |
 | Backend Sync Server | FastAPI, SQLAlchemy async, SQLite locally, Supabase PostgreSQL in prod |
-| Shared Extensions | JavaScript (ES2022) running in Web Workers (Web) or embedded QuickJS / ChakraCore (Native) |
+| Shared Extensions | JavaScript (ES2022) running via `new Function` + `DOMParser` (Web) or embedded QuickJS / ChakraCore (Native) |
 | Android Native App | Kotlin, Jetpack Compose, Material 3, Room SQLite, OkHttp |
 | Windows Native App | C#, .NET 10, WinUI 3, Windows App SDK, C++20 (`MangaDl.Native`), SQLite-net |
 | Linux Native App | GTK4, libadwaita, Vala / C, SQLite3, libsoup3 |
