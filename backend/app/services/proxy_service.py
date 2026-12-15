@@ -3,6 +3,7 @@ import logging
 import ipaddress
 import json
 import os
+import socket
 from functools import partial
 from urllib.parse import urlparse
 from fastapi import HTTPException
@@ -157,6 +158,22 @@ def _cloudscraper_get(url: str, headers: dict) -> dict:
     return {"html": resp.text, "url": resp.url}
 
 
+def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Return True if an IP address belongs to any private, loopback, link-local, or reserved range."""
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    if (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    ):
+        return True
+    return any(ip in net for net in PRIVATE_NETWORKS)
+
+
 def validate_proxy_url(url: str) -> None:
     """Sanitize and validate proxy target URL to prevent Server-Side Request Forgery (SSRF)."""
     if not url or not isinstance(url, str):
@@ -170,16 +187,47 @@ def validate_proxy_url(url: str) -> None:
     if not hostname:
         raise HTTPException(status_code=400, detail="Invalid URL hostname.")
 
-    host_lower = hostname.lower()
-    if host_lower in ("localhost", "127.0.0.1", "0.0.0.0", "::1", "169.254.169.254"):
+    host_lower = hostname.lower().rstrip(".")
+    if (
+        host_lower in ("localhost", "127.0.0.1", "0.0.0.0", "::1", "169.254.169.254")
+        or host_lower.endswith(".localhost")
+        or host_lower.endswith(".local")
+        or host_lower.endswith(".internal")
+    ):
         raise HTTPException(status_code=400, detail="Proxy requests to local loopback or metadata IP interfaces are forbidden.")
 
+    # Direct IP literal check
     try:
         ip = ipaddress.ip_address(host_lower)
-        if any(ip in net for net in PRIVATE_NETWORKS):
-            raise HTTPException(status_code=400, detail="Proxy requests to private network IP addresses are forbidden.")
     except ValueError:
-        pass
+        ip = None
+
+    if ip is not None:
+        if _is_blocked_ip(ip):
+            raise HTTPException(status_code=400, detail="Proxy requests to private network IP addresses are forbidden.")
+        return
+
+    # Resolve DNS hostname and verify every returned address is a public IP
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        addr_infos = socket.getaddrinfo(host_lower, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise HTTPException(status_code=400, detail="Unable to resolve proxy target hostname.") from exc
+
+    if not addr_infos:
+        raise HTTPException(status_code=400, detail="Unable to resolve proxy target hostname.")
+
+    for _family, _type, _proto, _canonname, sockaddr in addr_infos:
+        resolved_str = sockaddr[0]
+        try:
+            resolved_ip = ipaddress.ip_address(resolved_str)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Proxy target resolved to an invalid IP address.")
+        if _is_blocked_ip(resolved_ip):
+            raise HTTPException(
+                status_code=400,
+                detail="Proxy requests resolving to private or local network addresses are forbidden.",
+            )
 
 
 async def proxy_html_content(
